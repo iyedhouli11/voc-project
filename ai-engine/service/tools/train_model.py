@@ -4,6 +4,9 @@ Reports, on a held-out test split:
   - accuracy of the Random Forest vs the manual classification
   - accuracy of the weighted rules vs the manual classification
   - confusion matrices
+Duplicate rows (same features and label, e.g. the same finding imported several times) are removed
+first, otherwise copies end up in both train and test and inflate the score. Small datasets are
+also evaluated with stratified k-fold cross-validation, which is more reliable than one split.
 Saves the model only if it beats or matches the rules (otherwise rules stay in use: CDC section 6).
 
 Usage:
@@ -16,7 +19,7 @@ import sys
 import joblib
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedKFold, cross_val_predict, train_test_split
 
 from app.scoring import FEATURE_ORDER
 
@@ -36,8 +39,20 @@ def load(path: str):
     return X, y, rules
 
 
+def dedupe(X, y, rules):
+    seen, out = set(), ([], [], [])
+    for x, label, r in zip(X, y, rules):
+        key = (tuple(x), label)
+        if key not in seen:
+            seen.add(key)
+            out[0].append(x); out[1].append(label); out[2].append(r)
+    return out
+
+
 def main(csv_path: str, model_path: str, test_size: float = 0.3):
-    X, y, rules = load(csv_path)
+    X_all, y_all, rules_all = load(csv_path)
+    X, y, rules = dedupe(X_all, y_all, rules_all)
+    print(f"[i] {len(y_all)} labelled rows, {len(y)} unique after removing duplicates")
     if len(y) < 20:
         sys.exit(f"[!] Only {len(y)} labelled rows: label at least 20 findings (50+ recommended).")
     stratify = y if min(y.count(c) for c in set(y)) >= 2 else None
@@ -47,19 +62,31 @@ def main(csv_path: str, model_path: str, test_size: float = 0.3):
     clf.fit(X_tr, y_tr)
     pred = clf.predict(X_te)
     labels = [l for l in LABELS if l in set(y)]
+    folds = max(2, min(5, min(y.count(c) for c in set(y))))
+    cv_pred = cross_val_predict(RandomForestClassifier(n_estimators=200, max_depth=6, random_state=42,
+                                                       class_weight="balanced"),
+                                X, y, cv=StratifiedKFold(n_splits=folds, shuffle=True, random_state=42))
     report = {
-        "rows_labelled": len(y), "train": len(y_tr), "test": len(y_te),
+        "rows_labelled": len(y_all), "unique_rows": len(y), "train": len(y_tr), "test": len(y_te),
+        "cv_folds": folds,
+        "rf_cv_accuracy": round(accuracy_score(y, cv_pred), 3),
+        "rules_accuracy_unique_rows": round(accuracy_score(y, rules), 3),
+        "rf_cv_confusion_matrix": confusion_matrix(y, cv_pred, labels=labels).tolist(),
+        "rules_confusion_matrix_unique_rows": confusion_matrix(y, rules, labels=labels).tolist(),
         "rf_accuracy": round(accuracy_score(y_te, pred), 3),
         "rules_accuracy": round(accuracy_score(y_te, r_te), 3),
-        "rules_accuracy_all_rows": round(accuracy_score(y, rules), 3),
+        "rules_accuracy_all_rows": round(accuracy_score(y_all, rules_all), 3),
         "labels": labels,
         "rf_confusion_matrix": confusion_matrix(y_te, pred, labels=labels).tolist(),
         "rules_confusion_matrix": confusion_matrix(y_te, r_te, labels=labels).tolist(),
         "feature_importance": dict(zip(FEATURE_ORDER, [round(v, 3) for v in clf.feature_importances_])),
     }
     print(json.dumps(report, indent=2))
-    print(classification_report(y_te, pred, labels=labels, zero_division=0))
-    if report["rf_accuracy"] >= report["rules_accuracy"]:
+    print("Random Forest, cross-validation on unique rows:")
+    print(classification_report(y, cv_pred, labels=labels, zero_division=0))
+    print("Weighted rules on unique rows:")
+    print(classification_report(y, rules, labels=labels, zero_division=0))
+    if report["rf_cv_accuracy"] >= report["rules_accuracy_unique_rows"]:
         clf.fit(X, y)  # final model on all labelled data
         joblib.dump(clf, model_path)
         print(f"[+] Model saved to {model_path} (restart the ai-engine to load it).")
