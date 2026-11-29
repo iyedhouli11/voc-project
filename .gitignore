@@ -1,0 +1,12 @@
+.env
+*.env
+pass.txt
+node_modules/
+dist/
+.angular/
+__pycache__/
+*.sql
+defectdojo/
+vulhub/
+venv/
+.venv/

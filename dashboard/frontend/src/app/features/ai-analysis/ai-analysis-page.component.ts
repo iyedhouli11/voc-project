@@ -1,0 +1,159 @@
+import { CommonModule } from '@angular/common';
+import { Component, OnInit } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Observable, map } from 'rxjs';
+
+import { Finding } from '../../core/models/finding.model';
+import { DashboardApiService } from '../../core/services/dashboard-api.service';
+import { LoadingStateComponent } from '../../shared/components/loading-state/loading-state.component';
+
+interface AiInsightRow {
+  id: number;
+  title: string;
+  asset: string;
+  severity: string;
+  aiScore: number | null;
+  aiLevel: string | null;
+  exploitability: number | null;
+  businessImpact: number | null;
+  urgency: number | null;
+  priority: string | null;
+}
+
+@Component({
+  selector: 'app-ai-analysis-page',
+  standalone: true,
+  imports: [CommonModule, RouterLink, LoadingStateComponent],
+  template: `
+    <ng-container *ngIf="insights$ | async as insights; else loadingTemplate">
+      <section class="page-header">
+        <div>
+          <p class="eyebrow">AI Security Insights</p>
+          <h2>AI analysis associated with DefectDojo findings</h2>
+        </div>
+      </section>
+
+      <div class="stats-grid">
+        <div class="stat-box"><span>AI Coverage</span><strong>{{ insights.coverage }} / {{ insights.total }}</strong></div>
+        <div class="stat-box"><span>Average AI Risk</span><strong>{{ insights.averageRisk !== null ? insights.averageRisk.toFixed(2) : 'N/A' }}</strong></div>
+        <div class="stat-box"><span>Highest AI Risk</span><strong>{{ highestRiskScoreText(insights) }}</strong></div>
+        <div class="stat-box"><span>Critical AI Risks</span><strong>{{ insights.criticalCount }}</strong></div>
+        <div class="stat-box"><span>High AI Risks</span><strong>{{ insights.highCount }}</strong></div>
+      </div>
+
+      <div class="table-wrapper" *ngIf="insights.rows.length; else emptyState">
+        <table>
+          <thead>
+            <tr>
+              <th>Finding</th>
+              <th>Asset</th>
+              <th>Severity</th>
+              <th>AI Score</th>
+              <th>AI Level</th>
+              <th>Exploitability</th>
+              <th>Business Impact</th>
+              <th>Urgency</th>
+              <th>Priority</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of insights.rows" [routerLink]="['/findings', row.id]" class="clickable-row">
+              <td>{{ row.title }}</td>
+              <td>{{ row.asset }}</td>
+              <td><span class="badge" [ngClass]="(row.severity || 'info').toLowerCase()">{{ row.severity || 'Info' }}</span></td>
+              <td>{{ row.aiScore !== null ? row.aiScore.toFixed(2) : 'N/A' }}</td>
+              <td>{{ row.aiLevel || 'N/A' }}</td>
+              <td>{{ row.exploitability !== null ? row.exploitability.toFixed(2) : 'N/A' }}</td>
+              <td>{{ row.businessImpact !== null ? row.businessImpact.toFixed(2) : 'N/A' }}</td>
+              <td>{{ row.urgency !== null ? row.urgency.toFixed(2) : 'N/A' }}</td>
+              <td>{{ row.priority || 'N/A' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </ng-container>
+
+    <ng-template #loadingTemplate>
+      <app-loading-state></app-loading-state>
+    </ng-template>
+
+    <ng-template #emptyState>
+      <div class="empty-state">No AI analysis is available for this dataset.</div>
+    </ng-template>
+  `,
+  styles: [
+    `
+      .page-header { margin-bottom: 1rem; }
+      .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; color: #93a3bd; font-size: 0.72rem; }
+      h2 { margin: 0.2rem 0 0; }
+      .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+      .stat-box { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 14px; padding: 0.8rem 0.9rem; display:flex; flex-direction:column; gap:0.3rem; }
+      .stat-box span { color:#93a3bd; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.7rem; }
+      .stat-box strong { font-size:1.35rem; }
+      .table-wrapper { background: rgba(15,23,42,0.72); border:1px solid rgba(148,163,184,0.18); border-radius:16px; overflow:auto; }
+      table { width:100%; min-width: 1100px; border-collapse:collapse; }
+      th, td { padding:0.8rem 0.9rem; border-bottom:1px solid rgba(148,163,184,0.12); text-align:left; }
+      th { color:#93a3bd; background: rgba(2,6,23,0.5); text-transform: uppercase; letter-spacing:0.08em; font-size:0.7rem; }
+      tbody tr.clickable-row { cursor:pointer; }
+      tbody tr.clickable-row:hover { background: rgba(30,41,59,0.8); }
+      .badge { display:inline-flex; align-items:center; border-radius:999px; padding:0.3rem 0.6rem; font-size:0.72rem; font-weight:700; }
+      .badge.critical { background: rgba(248,113,113,0.12); color:#fca5a5; }
+      .badge.high { background: rgba(251,146,60,0.12); color:#fdba74; }
+      .badge.medium { background: rgba(250,204,21,0.12); color:#fde68a; }
+      .badge.low { background: rgba(96,165,250,0.12); color:#93c5fd; }
+      .badge.info { background: rgba(203,213,225,0.12); color:#e2e8f0; }
+      .empty-state { padding:1rem; border-radius:12px; border:1px dashed rgba(148,163,184,0.2); color:#cbd5e1; }
+    `,
+  ],
+})
+export class AiAnalysisPageComponent implements OnInit {
+  insights$?: Observable<{ coverage: number; total: number; averageRisk: number | null; highestRisk: AiInsightRow | null; criticalCount: number; highCount: number; rows: AiInsightRow[] }>;
+
+  constructor(private readonly api: DashboardApiService) {}
+
+  ngOnInit(): void {
+    this.insights$ = this.api.findings(200, 0).pipe(
+      map((response) => this.buildInsightState(response.results || [])),
+    );
+  }
+
+  highestRiskScoreText(insights: { highestRisk: AiInsightRow | null }): string {
+    const score = insights.highestRisk?.aiScore;
+    return score != null ? score.toFixed(2) : 'N/A';
+  }
+
+  private buildInsightState(findings: Finding[]): { coverage: number; total: number; averageRisk: number | null; highestRisk: AiInsightRow | null; criticalCount: number; highCount: number; rows: AiInsightRow[] } {
+    const rows = findings
+      .filter((finding) => finding.aiAnalysis?.available)
+      .map((finding) => ({
+        id: finding.id,
+        title: finding.title,
+        asset: finding.asset?.host || finding.asset?.hostname || 'Unknown',
+        severity: finding.severity || 'Info',
+        aiScore: finding.aiAnalysis?.aiRiskScore ?? null,
+        aiLevel: finding.aiAnalysis?.riskLevel || null,
+        exploitability: finding.aiAnalysis?.exploitabilityScore ?? null,
+        businessImpact: finding.aiAnalysis?.businessImpactScore ?? null,
+        urgency: finding.aiAnalysis?.urgencyScore ?? null,
+        priority: finding.aiAnalysis?.priority || null,
+      }))
+      .sort((left, right) => (right.aiScore ?? 0) - (left.aiScore ?? 0));
+
+    const total = findings.length;
+    const coverage = total ? rows.length : 0;
+    const averageRisk = rows.length ? rows.reduce((sum, row) => sum + (row.aiScore ?? 0), 0) / rows.length : null;
+    const highestRisk = rows[0] || null;
+    const criticalCount = rows.filter((row) => row.aiLevel === 'CRITICAL').length;
+    const highCount = rows.filter((row) => row.aiLevel === 'HIGH').length;
+
+    return {
+      coverage,
+      total,
+      averageRisk,
+      highestRisk,
+      criticalCount,
+      highCount,
+      rows,
+    };
+  }
+}

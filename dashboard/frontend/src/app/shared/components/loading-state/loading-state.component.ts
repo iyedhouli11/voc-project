@@ -1,0 +1,48 @@
+import { CommonModule } from '@angular/common';
+import { Component, Input } from '@angular/core';
+
+@Component({
+  selector: 'app-loading-state',
+  standalone: true,
+  imports: [CommonModule],
+  template: `
+    <div class="state-panel">
+      <div class="spinner" aria-label="Loading"></div>
+      <p>{{ message }}</p>
+    </div>
+  `,
+  styles: [
+    `
+      .state-panel {
+        display: grid;
+        place-items: center;
+        min-height: 220px;
+        text-align: center;
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        border-radius: 16px;
+        background: rgba(15, 23, 42, 0.75);
+        color: #dfe7f3;
+        padding: 2rem;
+      }
+
+      .spinner {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 2px solid rgba(96, 165, 250, 0.25);
+        border-top-color: #60a5fa;
+        animation: spin 0.8s linear infinite;
+        margin-bottom: 1rem;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    `,
+  ],
+})
+export class LoadingStateComponent {
+  @Input() message = 'Loading security data...';
+}

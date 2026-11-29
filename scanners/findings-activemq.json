@@ -1,0 +1,40 @@
+{
+  "name": "ActiveMQ Vulners Scan",
+  "findings": [
+    {
+      "title": "ActiveMQ 5.17.3 - CVE-2023-46604 (Unauthenticated RCE)",
+      "description": "Apache ActiveMQ 5.17.3 OpenWire transport is vulnerable to CVE-2023-46604, an unauthenticated remote code execution via insecure deserialization of the OpenWire protocol. Public exploit modules are available (Metasploit, multiple GitHub PoCs). CPE: cpe:/a:apache:activemq:5.17.3",
+      "severity": "Critical",
+      "date": "2026-07-22",
+      "cve": "CVE-2023-46604",
+      "cwe": 502,
+      "mitigation": "Upgrade to ActiveMQ 5.15.16, 5.16.7, 5.17.6 or 5.18.3 or later, which patch the OpenWire deserialization flaw. Restrict network access to the OpenWire port (61616) to trusted hosts only."
+    },
+    {
+      "title": "ActiveMQ 5.17.3 - CVE-2022-41678 (Jolokia RCE via HTTP)",
+      "description": "ActiveMQ 5.17.3 is vulnerable to CVE-2022-41678, allowing remote code execution through the Jolokia JMX-HTTP bridge exposed on the web console.",
+      "severity": "High",
+      "date": "2026-07-22",
+      "cve": "CVE-2022-41678",
+      "cwe": 502,
+      "mitigation": "Upgrade ActiveMQ and disable or restrict access to the Jolokia endpoint on the web console (port 8161)."
+    },
+    {
+      "title": "ActiveMQ 5.17.3 - CVE-2025-27533 (Denial of Service)",
+      "description": "ActiveMQ 5.17.3 is vulnerable to CVE-2025-27533, allowing a remote attacker to cause a denial of service condition.",
+      "severity": "High",
+      "date": "2026-07-22",
+      "cve": "CVE-2025-27533",
+      "cwe": 400,
+      "mitigation": "Upgrade to a patched ActiveMQ version and restrict network exposure of the broker."
+    },
+    {
+      "title": "ActiveMQ 5.17.3 - Web Console Exposed Without Restriction (Jetty)",
+      "description": "The ActiveMQ web management console (Jetty) is exposed on port 8161 and reachable without network-level restriction, increasing the attack surface for management interface exploits including Jolokia-based RCE.",
+      "severity": "Medium",
+      "date": "2026-07-22",
+      "cwe": 306,
+      "mitigation": "Restrict access to port 8161 to trusted administrative networks only, and enable authentication on the web console."
+    }
+  ]
+}

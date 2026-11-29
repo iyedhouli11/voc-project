@@ -1,0 +1,66 @@
+{
+  "name": "Redis Vulners Scan",
+  "findings": [
+    {
+      "title": "Redis 4.0.14 - CVE-2021-21309 (Integer Overflow)",
+      "description": "Redis 4.0.14 detected via Nmap on port 6379. Vulnerable to CVE-2021-21309, an integer overflow vulnerability. CPE: cpe:/a:redislabs:redis:4.0.14",
+      "severity": "High",
+      "date": "2026-07-21",
+      "cve": "CVE-2021-21309",
+      "cwe": 190,
+      "mitigation": "Upgrade Redis to the latest patched version and enable authentication (requirepass)."
+    },
+    {
+      "title": "Redis 4.0.14 - CVE-2020-14147 (Lua Sandbox Escape)",
+      "description": "Redis 4.0.14 vulnerable to CVE-2020-14147, a Lua sandbox escape vulnerability.",
+      "severity": "High",
+      "date": "2026-07-21",
+      "cve": "CVE-2020-14147",
+      "cwe": 94,
+      "mitigation": "Upgrade Redis and restrict Lua scripting access."
+    },
+    {
+      "title": "Redis 4.0.14 - CVE-2021-32761 (Integer Overflow BITFIELD)",
+      "description": "Redis 4.0.14 vulnerable to CVE-2021-32761, integer overflow on 32-bit systems via BITFIELD command.",
+      "severity": "High",
+      "date": "2026-07-21",
+      "cve": "CVE-2021-32761",
+      "cwe": 190,
+      "mitigation": "Upgrade Redis to a patched version."
+    },
+    {
+      "title": "Redis 4.0.14 - CVE-2018-12453 (Denial of Service)",
+      "description": "Redis 4.0.14 vulnerable to CVE-2018-12453, a stack-based buffer overflow / DoS vulnerability.",
+      "severity": "High",
+      "date": "2026-07-21",
+      "cve": "CVE-2018-12453",
+      "cwe": 674,
+      "mitigation": "Upgrade Redis to a patched version."
+    },
+    {
+      "title": "Redis 4.0.14 - EDB-ID:44908 (Known Exploit Available)",
+      "description": "Public exploit available on Exploit-DB for Redis 4.0.14. Exploit code exists in the wild.",
+      "severity": "High",
+      "date": "2026-07-21",
+      "cwe": 94,
+      "mitigation": "Upgrade Redis and restrict network access to trusted hosts only."
+    },
+    {
+      "title": "Redis 4.0.14 - CVE-2021-3470 (Lua Library Integer Overflow)",
+      "description": "Redis 4.0.14 vulnerable to CVE-2021-3470, Lua cjson library integer overflow.",
+      "severity": "Medium",
+      "date": "2026-07-21",
+      "cve": "CVE-2021-3470",
+      "cwe": 94,
+      "mitigation": "Upgrade Redis and restrict Lua scripting access."
+    },
+    {
+      "title": "Redis 4.0.14 - No Authentication Required (Unauthenticated Access)",
+      "description": "Redis instance on port 6379 is accessible without any authentication (requirepass not set). Anyone with network access can read/write all data, execute Lua scripts, or use the CONFIG command to write arbitrary files to the host filesystem.",
+      "severity": "Critical",
+      "date": "2026-07-21",
+      "cwe": 306,
+      "mitigation": "Enable 'requirepass' in redis.conf, bind Redis to localhost or a trusted internal network only, and use a firewall/security group to restrict port 6379 access."
+    }
+  ]
+}
