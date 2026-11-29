@@ -54,7 +54,16 @@ def main(csv_path: str, model_path: str, test_size: float = 0.3):
     X, y, rules = dedupe(X_all, y_all, rules_all)
     print(f"[i] {len(y_all)} labelled rows, {len(y)} unique after removing duplicates")
     if len(y) < 20:
-        sys.exit(f"[!] Only {len(y)} labelled rows: label at least 20 findings (50+ recommended).")
+        labels = [l for l in LABELS if l in set(y_all)]
+        print(json.dumps({"rows_labelled": len(y_all), "unique_rows": len(y),
+                          "rules_accuracy_all_rows": round(accuracy_score(y_all, rules_all), 3),
+                          "rules_accuracy_unique_rows": round(accuracy_score(y, rules), 3),
+                          "labels": labels,
+                          "rules_confusion_matrix_all_rows": confusion_matrix(y_all, rules_all, labels=labels).tolist()},
+                         indent=2))
+        print(classification_report(y_all, rules_all, labels=labels, zero_division=0))
+        sys.exit(f"[!] Only {len(y)} distinct rows: too few to train a Random Forest (need 20+, 50+ recommended). "
+                 "Weighted rules stay active (CDC section 6).")
     stratify = y if min(y.count(c) for c in set(y)) >= 2 else None
     X_tr, X_te, y_tr, y_te, _, r_te = train_test_split(X, y, rules, test_size=test_size,
                                                        random_state=42, stratify=stratify)
