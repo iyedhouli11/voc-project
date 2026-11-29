@@ -82,7 +82,7 @@ def test_llm_fallback_template(monkeypatch):
 def test_prompt_contains_context():
     x = feat.build_features(NMAP_CVE)
     p = llm.build_prompt(NMAP_CVE, x, scoring.score_finding(x))
-    assert "CVE-2021-21309" in p and "6379" in p and "Risk score" in p
+    assert "CVE-2021-21309" in p and "6379" in p and "risk " in p
 
 
 def test_api_analyze_writes_note(monkeypatch):

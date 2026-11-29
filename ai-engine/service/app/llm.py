@@ -1,26 +1,20 @@
 """Remediation suggestions from a local LLM served by Ollama (CDC 3.3, Phase 4).
 Never calls a cloud API. Falls back to static templates when Ollama is unavailable."""
+import re
 import time
 
 import requests
 
 from . import config
 
-PROMPT = """You are a vulnerability management analyst in a bank's security operations team.
-Write a remediation plan for ONE vulnerability. Be concrete and short: at most 100 words in total.
-Use exactly these sections:
-Summary: one sentence on the risk.
-Remediation: numbered steps (configuration changes, patch/upgrade version, commands).
-Compensating controls: what to do if patching must wait.
-Verification: how to confirm the fix.
+# Kept short on purpose: on a CPU-only host, every prompt token costs ~50 ms (measured).
+# The fixed instructions come first so Ollama's prompt cache can reuse them across findings.
+PROMPT = """Bank SOC analyst. Remediation plan for one vulnerability, max 70 words, sections:
+Risk: 1 sentence. Fix: 2-3 numbered steps with exact config/version/command. Workaround: 1 line. Verify: 1 line.
 
-Vulnerability: {title}
-Severity: {severity} | CVSS: {cvss} | Risk score: {risk_score}/10 ({priority})
-CVE: {cves}
-Host: {host} | Port/service: {port} {service}
-Exploitability: {exploit_src}
-Scanner details:
-{details}
+{title} | {severity}, CVSS {cvss}, risk {risk_score} {priority} | CVE: {cves}
+Host {host} port {port} {service} | {exploit_src}
+Details: {details}
 """
 
 TEMPLATES = [
@@ -39,7 +33,10 @@ DEFAULT_TEMPLATE = ("Apply the vendor patch or upgrade the affected component, r
 
 def build_prompt(finding: dict, features: dict, score: dict) -> str:
     details = (finding.get("description") or "")
-    details = details.split("================ AI SECURITY ANALYSIS")[0].strip()[:500]  # shorter prompt = faster CPU prompt evaluation
+    details = details.split("================ AI SECURITY ANALYSIS")[0]
+    # drop OpenVAS header lines already given above (saves prompt tokens)
+    details = "\n".join(l for l in details.splitlines()
+                         if not re.match(r"\s*\*\*(Name|Host|Port|Threat|Severity)\*\*", l)).strip()[:300]  # shorter prompt = faster CPU prompt evaluation
     return PROMPT.format(
         title=finding.get("title", ""),
         severity=finding.get("severity", ""),
