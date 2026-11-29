@@ -102,7 +102,9 @@ def generate_remediation(finding: dict, features: dict, score: dict) -> dict:
     prompt = build_prompt(finding, features, score)
     errors = []
     t0 = time.perf_counter()
-    models = [config.OLLAMA_MODEL] + ([config.OLLAMA_FALLBACK_MODEL] if config.OLLAMA_FALLBACK_MODEL else [])
+    models = [config.OLLAMA_MODEL]
+    if config.OLLAMA_FALLBACK_MODEL and config.OLLAMA_FALLBACK_MODEL not in (config.OLLAMA_MODEL, "none"):
+        models.append(config.OLLAMA_FALLBACK_MODEL)
     for i, model in enumerate(models):
         started = time.perf_counter()
         try:
