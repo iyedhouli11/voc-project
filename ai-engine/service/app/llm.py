@@ -101,6 +101,7 @@ def generate_remediation(finding: dict, features: dict, score: dict) -> dict:
     """Main model -> optional lighter fallback model -> static template (CDC section 6)."""
     prompt = build_prompt(finding, features, score)
     errors = []
+    t0 = time.perf_counter()
     models = [config.OLLAMA_MODEL] + ([config.OLLAMA_FALLBACK_MODEL] if config.OLLAMA_FALLBACK_MODEL else [])
     for i, model in enumerate(models):
         started = time.perf_counter()
@@ -110,5 +111,7 @@ def generate_remediation(finding: dict, features: dict, score: dict) -> dict:
                     "fallback": i > 0, **({"error": "; ".join(errors)} if errors else {})}
         except (requests.RequestException, ValueError) as exc:
             errors.append(f"{model}: {str(exc)[:150]}")
-    return {"text": template_remediation(finding), "source": "static-template", "seconds": 0.0,
+    # seconds = total time spent before falling back, so KPI reports include failed attempts
+    return {"text": template_remediation(finding), "source": "static-template",
+            "seconds": round(time.perf_counter() - t0, 2),
             "fallback": True, "error": "; ".join(errors)[:300]}
