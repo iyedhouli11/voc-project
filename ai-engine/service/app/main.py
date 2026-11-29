@@ -92,7 +92,7 @@ def analyze_one(finding: dict, force: bool = False, with_llm: bool = True) -> di
     log.info("finding %s scored %s (%s), note %s", fid, score["risk_score"], score["priority"], note.get("id"))
     return {"finding_id": fid, "title": finding.get("title"), "status": "analysed", **score,
             "scoring_seconds": scoring_seconds,
-            "llm": None if not remediation else {k: remediation[k] for k in ("source", "seconds", "fallback", "stats") if k in remediation},
+            "llm": None if not remediation else {k: remediation[k] for k in ("source", "seconds", "fallback", "stats", "completed_from_template") if k in remediation},
             "note_id": note.get("id")}
 
 

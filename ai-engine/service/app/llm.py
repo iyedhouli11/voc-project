@@ -9,13 +9,19 @@ from . import config
 
 # Kept short on purpose: on a CPU-only host, every prompt token costs ~50 ms (measured).
 # The fixed instructions come first so Ollama's prompt cache can reuse them across findings.
-PROMPT = """Bank SOC analyst. Remediation plan for one vulnerability, max 70 words, sections:
-Risk: 1 sentence. Fix: 2-3 numbered steps with exact config/version/command. Workaround: 1 line. Verify: 1 line.
+# Grounded prompt: the model rewrites a validated reference fix for this finding instead of
+# inventing versions or commands (a small CPU model hallucinated "Redis 4.0.15" without it).
+PROMPT = """Bank SOC analyst. Write exactly 3 short lines, max 55 words total:
+Risk: why this finding is dangerous here (1 sentence).
+Fix: the reference fix below, adapted to this host (1-2 sentences). Do not invent versions or commands.
+Verify: how to confirm it is fixed (1 sentence).
 
-{title} | {severity}, CVSS {cvss}, risk {risk_score} {priority} | CVE: {cves}
-Host {host} port {port} {service} | {exploit_src}
+Reference fix: {reference}
+Finding: {title} | {severity}, CVSS {cvss}, {priority} | CVE: {cves} | host {host} port {port}
 Details: {details}
 """
+
+VERIFY_DEFAULT = "Re-scan the host and port and confirm DefectDojo closes the finding."
 
 TEMPLATES = [
     (("redis",), "Set `requirepass` (or ACL users) in redis.conf, bind to 127.0.0.1 or an internal interface, "
@@ -36,18 +42,16 @@ def build_prompt(finding: dict, features: dict, score: dict) -> str:
     details = details.split("================ AI SECURITY ANALYSIS")[0]
     # drop OpenVAS header lines already given above (saves prompt tokens)
     details = "\n".join(l for l in details.splitlines()
-                         if not re.match(r"\s*\*\*(Name|Host|Port|Threat|Severity)\*\*", l)).strip()[:300]  # shorter prompt = faster CPU prompt evaluation
+                         if not re.match(r"\s*\*\*(Name|Host|Port|Threat|Severity)\*\*", l)).strip()[:200]  # shorter prompt = faster CPU prompt evaluation
     return PROMPT.format(
+        reference=template_remediation(finding),
         title=finding.get("title", ""),
         severity=finding.get("severity", ""),
         cvss=features["cvss"],
-        risk_score=score["risk_score"],
         priority=score["priority"],
-        cves=", ".join(features["cves"]) or "none",
+        cves=", ".join(features["cves"][:3]) or "none",
         host=features.get("host") or "unknown",
         port=features.get("port") or "n/a",
-        service=finding.get("component_name") or "",
-        exploit_src=features["sources"]["exploitability"],
         details=details,
     )
 
@@ -58,6 +62,38 @@ def template_remediation(finding: dict) -> str:
         if any(k in title for k in keywords):
             return text
     return DEFAULT_TEMPLATE
+
+
+def complete_sections(text: str, finding: dict, truncated: bool = False) -> tuple[str, bool]:
+    """Make sure the plan always has Risk / Fix / Verify. A missing or cut section (token cap)
+    is filled from the validated template. Returns (text, completed_from_template)."""
+    sections, current = {}, None
+    for line in text.splitlines():
+        m = re.match(r"\s*\**\s*(Risk|Fix|Verify|Workaround)\s*\**\s*:\s*\**\s*(.*)", line, re.IGNORECASE)
+        if m:
+            current = m.group(1).capitalize()
+            sections[current] = m.group(2).strip()
+        elif current and line.strip():
+            sections[current] = (sections[current] + " " + line.strip()).strip()
+
+    # drop empty numbered items left by the token cap ("... 2.")
+    sections = {k: re.sub(r"(\s+\d+\.)+\s*$", "", v).strip() for k, v in sections.items()}
+    last = current
+
+    def usable(value: str | None, name: str = "") -> bool:
+        if not value or len(re.sub(r"[\W\d_]", "", value)) < 12:
+            return False
+        # the section the token cap stopped in must end like a finished sentence
+        return not (truncated and name == last and not re.search(r"[.!?`)\]]$", value))
+
+    completed = False
+    if not usable(sections.get("Risk"), "Risk"):
+        sections["Risk"], completed = f"{finding.get('title') or 'This finding'} is reachable on the network.", True
+    if not usable(sections.get("Fix"), "Fix"):
+        sections["Fix"], completed = template_remediation(finding), True
+    if not usable(sections.get("Verify"), "Verify"):
+        sections["Verify"], completed = VERIFY_DEFAULT, True
+    return f"Risk: {sections['Risk']}\nFix: {sections['Fix']}\nVerify: {sections['Verify']}", completed
 
 
 def ollama_available() -> bool:
@@ -121,9 +157,12 @@ def generate_remediation(finding: dict, features: dict, score: dict) -> dict:
     for i, model in enumerate(models):
         started = time.perf_counter()
         try:
-            text = _ollama(model, prompt, config.OLLAMA_TIMEOUT)
+            raw = _ollama(model, prompt, config.OLLAMA_TIMEOUT)
+            stats = getattr(_ollama, "last_stats", {}) or {}
+            truncated = bool(stats.get("output_tokens")) and stats["output_tokens"] >= config.OLLAMA_NUM_PREDICT
+            text, completed = complete_sections(raw, finding, truncated)
             return {"text": text, "source": f"ollama:{model}", "seconds": round(time.perf_counter() - started, 2),
-                    "stats": getattr(_ollama, "last_stats", {}),
+                    "stats": stats, "completed_from_template": completed,
                     "fallback": i > 0, **({"error": "; ".join(errors)} if errors else {})}
         except (requests.RequestException, ValueError) as exc:
             errors.append(f"{model}: {str(exc)[:150]}")

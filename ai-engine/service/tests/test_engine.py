@@ -82,7 +82,7 @@ def test_llm_fallback_template(monkeypatch):
 def test_prompt_contains_context():
     x = feat.build_features(NMAP_CVE)
     p = llm.build_prompt(NMAP_CVE, x, scoring.score_finding(x))
-    assert "CVE-2021-21309" in p and "6379" in p and "risk " in p
+    assert "CVE-2021-21309" in p and "6379" in p and "Reference fix:" in p
 
 
 def test_api_analyze_writes_note(monkeypatch):
@@ -199,3 +199,25 @@ def test_rules_v2_escalation():
     assert scoring.rules_priority(cve, scoring.rules_score(cve)) == "P2"            # high CVE on exposed port
     info = {**base, "severity_num": 0}
     assert scoring.rules_priority(info, scoring.rules_score(info)) == "P4"          # info never escalated
+
+
+def test_prompt_is_grounded_on_reference_fix():
+    x = feat.build_features(OPENVAS_REDIS)
+    p = llm.build_prompt(OPENVAS_REDIS, x, scoring.score_finding(x))
+    assert "Reference fix: Set `requirepass`" in p and "Do not invent versions" in p
+
+
+def test_truncated_llm_plan_is_completed_from_template():
+    cut = "Risk: Redis 4.0.14 is reachable without a password.\n\nFix:\n1. Update Redis to\n2."
+    text, completed = llm.complete_sections(cut, OPENVAS_REDIS, truncated=True)
+    assert completed is True
+    assert text.startswith("Risk: Redis 4.0.14 is reachable without a password.")
+    assert "requirepass" in text and "Verify: Re-scan" in text
+
+
+def test_complete_llm_plan_is_kept():
+    full = ("**Risk:** Unauthenticated Redis lets attackers run commands.\n"
+            "**Fix:** Set requirepass and bind Redis to the internal interface only.\n"
+            "**Verify:** redis-cli -h host ping must return NOAUTH.")
+    text, completed = llm.complete_sections(full, OPENVAS_REDIS)
+    assert completed is False and "NOAUTH" in text and "bind Redis" in text
