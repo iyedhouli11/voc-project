@@ -175,3 +175,18 @@ def test_label_sheet_roundtrip(tmp_path):
     out = tmp_path / "out.csv"
     label_sheet.merge(str(ds), str(sheet), str(out))
     assert "P2" in out.read_text() and "P4" in out.read_text() and "7.6" in out.read_text()
+
+
+def test_label_cli_groups_and_saves(tmp_path, monkeypatch):
+    from tools import label_cli
+    src = tmp_path / "sheet.csv"
+    src.write_text("finding_id,title,severity,host,port,cves,manual_priority\n"
+                   "1,TCP Timestamps_10.0.2.15_general/tcp,Info,10.0.2.15,,,\n"
+                   "2,TCP Timestamps_10.0.2.16_general/tcp,Info,10.0.2.16,,,\n"
+                   "3,Redis Server No Password,High,10.0.2.15,6379,,\n", encoding="utf-8")
+    answers = iter(["4", "1"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    dst = tmp_path / "done.csv"
+    label_cli.main(str(src), str(dst))
+    out = dst.read_text()
+    assert out.count("P4") == 2 and "P1" in out
