@@ -11,7 +11,9 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   template: `
     <aside class="sidebar">
       <div class="brand-block">
-        <div class="brand-mark">VOC</div>
+        <!-- Organisation logo: drop the official file at public/brand/logo.png (git-ignored, not published). -->
+        <img *ngIf="showLogo" class="brand-logo" src="brand/logo.png" alt="Logo" (error)="showLogo = false" />
+        <div *ngIf="!showLogo" class="brand-mark">VOC</div>
         <div>
           <div class="brand-name">Vulnerability Operations</div>
           <div class="brand-subtitle">Centre de pilotage des vulnérabilités</div>
@@ -73,6 +75,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         font-weight: 800;
         letter-spacing: 0.04em;
       }
+      .brand-logo { width: 44px; height: 44px; object-fit: contain; background: #fff; border-radius: 10px; padding: 4px; }
       .brand-name { font-weight: 700; font-size: 0.95rem; }
       .brand-subtitle { font-size: 0.7rem; color: rgba(255, 255, 255, 0.7); }
       .nav-section { display: grid; gap: 0.15rem; padding: 0.8rem 0.2rem; }
@@ -114,6 +117,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 })
 export class SidebarComponent {
   @Input() health: SystemHealth | null = null;
+  showLogo = true;
 
   healthItems(): { label: string; status: string; message?: string }[] {
     const h = this.health;
