@@ -137,3 +137,26 @@ def test_train_model(tmp_path):
     train_model.main(str(path), model_path)
     report = json.load(open(model_path.replace(".joblib", "_report.json")))
     assert report["rules_accuracy"] == 1.0 and 0 <= report["rf_accuracy"] <= 1
+
+
+def test_default_credentials_count_as_trivially_exploitable():
+    f = {"title": "Apache ActiveMQ Web Console Default / No Credentials", "severity": "Critical",
+         "description": "**Severity**: 10.0\nThe web console uses default credentials admin:admin.", "file_path": "10.0.2.15:8161"}
+    score, src = feat.exploitability(f)
+    assert score == 9.0 and "no authentication" in src
+
+
+def test_llm_uses_fallback_model(monkeypatch):
+    calls = []
+
+    def fake(model, prompt, timeout):
+        calls.append(model)
+        if model == "mistral":
+            raise llm.requests.Timeout("read timeout")
+        return "1. Upgrade"
+    monkeypatch.setattr(llm, "_ollama", fake)
+    monkeypatch.setattr(llm.config, "OLLAMA_MODEL", "mistral")
+    monkeypatch.setattr(llm.config, "OLLAMA_FALLBACK_MODEL", "phi3:mini")
+    x = feat.build_features(OPENVAS_REDIS)
+    out = llm.generate_remediation(OPENVAS_REDIS, x, scoring.score_finding(x))
+    assert calls == ["mistral", "phi3:mini"] and out["source"] == "ollama:phi3:mini" and out["fallback"] is True

@@ -16,7 +16,8 @@ EXPLOIT_PATTERNS = re.compile(
     re.I,
 )
 TRIVIAL_PATTERNS = re.compile(
-    r"no password|without password|unauthenticated|no authentication|default credential|anonymous",
+    r"no password|without password|unauthenticated|no authentication|default credential|anonymous|"
+    r"no credential|default password|default login|default account|weak password|brute force login",
     re.I,
 )
 CVE_PATTERN = re.compile(r"CVE-\d{4}-\d{4,}", re.I)

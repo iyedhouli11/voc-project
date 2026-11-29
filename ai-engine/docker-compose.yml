@@ -23,6 +23,7 @@ services:
       DOJO_URL: http://nginx:8080
       OLLAMA_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral}
+      OLLAMA_FALLBACK_MODEL: ${OLLAMA_FALLBACK_MODEL:-phi3:mini}
       LLM_MIN_SCORE: "7.0"
       MODEL_PATH: /data/risk_model.joblib
       ASSET_CRITICALITY_FILE: /data/asset_criticality.json

@@ -51,6 +51,7 @@ def health():
         "defectdojo": "online" if dojo_ok else "offline",
         "ollama": "online" if ollama_ok else "offline (template fallback active)",
         "llm_model": config.OLLAMA_MODEL,
+        "llm_fallback_model": config.OLLAMA_FALLBACK_MODEL or None,
         "ml_model": "loaded" if model.loaded else ("error: " + model.error if model.error else "not trained (rules only)"),
         "llm_min_score": config.LLM_MIN_SCORE,
     }
@@ -110,8 +111,22 @@ class BatchRequest(BaseModel):
     limit: int = Field(100, ge=1, le=1000)
 
 
+def _warmup() -> dict | None:
+    try:
+        return llm.warmup()
+    except Exception as exc:  # noqa: BLE001 - warm-up is best effort
+        return {"error": str(exc)[:200]}
+
+
+@app.post("/llm/warmup", dependencies=[Depends(check_key)])
+def llm_warmup():
+    return _warmup()
+
+
 @app.post("/analyze/batch", dependencies=[Depends(check_key)])
 def analyze_batch(req: BatchRequest):
+    # Model load time is reported apart from per-finding generation time (CDC KPI: <30 s per finding).
+    warmup = _warmup() if req.llm else None
     started = time.perf_counter()
     filters = {"test": req.test_id, "active": "true" if req.active_only else None}
     findings = [f for f in _dojo_call(dojo.findings, **filters) if f.get("severity") in req.severities][: req.limit]
@@ -125,7 +140,7 @@ def analyze_batch(req: BatchRequest):
     llm_times = [r["llm"]["seconds"] for r in analysed if r.get("llm")]
     return {
         "selected": len(findings), "analysed": len(analysed), "skipped": len(results) - len(analysed),
-        "errors": errors, "total_seconds": round(time.perf_counter() - started, 2),
+        "errors": errors, "llm_warmup": warmup, "total_seconds": round(time.perf_counter() - started, 2),
         "max_scoring_seconds": max((r["scoring_seconds"] for r in analysed), default=None),
         "max_llm_seconds": max(llm_times, default=None),
         "results": results,

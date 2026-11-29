@@ -7,7 +7,7 @@ import requests
 from . import config
 
 PROMPT = """You are a vulnerability management analyst in a bank's security operations team.
-Write a remediation plan for ONE vulnerability. Be concrete and short (max 8 bullet points).
+Write a remediation plan for ONE vulnerability. Be concrete and short: at most 120 words in total.
 Use exactly these sections:
 Summary: one sentence on the risk.
 Remediation: numbered steps (configuration changes, patch/upgrade version, commands).
@@ -71,23 +71,44 @@ def ollama_available() -> bool:
         return False
 
 
-def generate_remediation(finding: dict, features: dict, score: dict) -> dict:
-    prompt = build_prompt(finding, features, score)
+def _ollama(model: str, prompt: str, timeout: float) -> str:
+    r = requests.post(
+        f"{config.OLLAMA_URL}/api/generate",
+        json={"model": model, "prompt": prompt, "stream": False, "keep_alive": config.OLLAMA_KEEP_ALIVE,
+              "options": {"temperature": 0.2, "num_predict": config.OLLAMA_NUM_PREDICT,
+                          "num_ctx": config.OLLAMA_NUM_CTX}},
+        timeout=timeout,
+    )
+    r.raise_for_status()
+    text = (r.json().get("response") or "").strip()
+    if not text:
+        raise ValueError("empty LLM response")
+    return text
+
+
+def warmup(model: str | None = None) -> dict:
+    """Load the model into RAM so the first finding is not charged the load time."""
+    model = model or config.OLLAMA_MODEL
     started = time.perf_counter()
-    try:
-        r = requests.post(
-            f"{config.OLLAMA_URL}/api/generate",
-            json={"model": config.OLLAMA_MODEL, "prompt": prompt, "stream": False,
-                  "options": {"temperature": 0.2, "num_predict": config.OLLAMA_NUM_PREDICT}},
-            timeout=config.OLLAMA_TIMEOUT,
-        )
-        r.raise_for_status()
-        text = (r.json().get("response") or "").strip()
-        if not text:
-            raise ValueError("empty LLM response")
-        return {"text": text, "source": f"ollama:{config.OLLAMA_MODEL}",
-                "seconds": round(time.perf_counter() - started, 2), "fallback": False}
-    except (requests.RequestException, ValueError) as exc:
-        return {"text": template_remediation(finding), "source": "static-template",
-                "seconds": round(time.perf_counter() - started, 2), "fallback": True,
-                "error": str(exc)[:200]}
+    r = requests.post(f"{config.OLLAMA_URL}/api/generate",
+                      json={"model": model, "prompt": "", "keep_alive": config.OLLAMA_KEEP_ALIVE},
+                      timeout=config.OLLAMA_TIMEOUT * 2)
+    r.raise_for_status()
+    return {"model": model, "load_seconds": round(time.perf_counter() - started, 2)}
+
+
+def generate_remediation(finding: dict, features: dict, score: dict) -> dict:
+    """Main model -> optional lighter fallback model -> static template (CDC section 6)."""
+    prompt = build_prompt(finding, features, score)
+    errors = []
+    models = [config.OLLAMA_MODEL] + ([config.OLLAMA_FALLBACK_MODEL] if config.OLLAMA_FALLBACK_MODEL else [])
+    for i, model in enumerate(models):
+        started = time.perf_counter()
+        try:
+            text = _ollama(model, prompt, config.OLLAMA_TIMEOUT)
+            return {"text": text, "source": f"ollama:{model}", "seconds": round(time.perf_counter() - started, 2),
+                    "fallback": i > 0, **({"error": "; ".join(errors)} if errors else {})}
+        except (requests.RequestException, ValueError) as exc:
+            errors.append(f"{model}: {str(exc)[:150]}")
+    return {"text": template_remediation(finding), "source": "static-template", "seconds": 0.0,
+            "fallback": True, "error": "; ".join(errors)[:300]}
