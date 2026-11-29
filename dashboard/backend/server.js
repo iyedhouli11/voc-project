@@ -171,7 +171,10 @@ function safeAiAnalysis(findingOrDescription, aiIndex = null) {
 
 function extractEndpointData(finding = {}) {
   const endpointValue = finding.endpoint || finding.endpoint_obj || finding.endpoints || null;
-  const endpoint = Array.isArray(endpointValue) ? endpointValue[0] : endpointValue || {};
+  // DefectDojo returns endpoints: [] for findings without endpoints (Nmap/OpenVAS imports here):
+  // [][0] is undefined, so always fall back to an object (crashed /api/findings for every page using it).
+  const first = Array.isArray(endpointValue) ? endpointValue[0] : endpointValue;
+  const endpoint = first && typeof first === 'object' ? first : {};
   const host = endpoint.host || endpoint.hostname || endpoint.ip || endpoint.address || finding.endpoint_host || null;
   const port = endpoint.port || endpoint.port_number || finding.port || null;
   const protocol = endpoint.protocol || endpoint.protocol_name || finding.protocol || null;

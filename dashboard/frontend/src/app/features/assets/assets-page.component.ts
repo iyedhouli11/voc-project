@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, map, of } from 'rxjs';
 
 import { Finding } from '../../core/models/finding.model';
 import { DashboardApiService } from '../../core/services/dashboard-api.service';
@@ -62,7 +62,8 @@ interface AssetSummaryRow {
     </ng-container>
 
     <ng-template #loadingTemplate>
-      <app-loading-state></app-loading-state>
+      <div class="empty-state" *ngIf="errorMessage; else spinner">{{ errorMessage }}</div>
+      <ng-template #spinner><app-loading-state></app-loading-state></ng-template>
     </ng-template>
 
     <ng-template #emptyState>
@@ -88,11 +89,17 @@ interface AssetSummaryRow {
 export class AssetsPageComponent implements OnInit {
   assets$?: Observable<AssetSummaryRow[]>;
 
+  errorMessage = '';
+
   constructor(private readonly api: DashboardApiService) {}
 
   ngOnInit(): void {
     this.assets$ = this.api.findings(200, 0).pipe(
       map((response) => this.buildAssetRows(response.results || [])),
+      catchError((error) => {
+        this.errorMessage = `Could not load findings from the backend: ${error?.error?.message || error?.message || 'unknown error'}`;
+        return of(null);
+      }),
     );
   }
 
