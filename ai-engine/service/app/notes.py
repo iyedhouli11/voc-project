@@ -7,7 +7,7 @@ from . import config
 DATA_PREFIX = "VOC-AI-DATA: "
 
 
-def build_note(finding: dict, score: dict, remediation: dict | None) -> str:
+def build_note(finding: dict, score: dict, remediation: dict | None, features: dict | None = None) -> str:
     f = score["factors"]
     w = score["weights"]
     lines = [
@@ -32,6 +32,8 @@ def build_note(finding: dict, score: dict, remediation: dict | None) -> str:
         "risk_level": score["risk_level"],
         "priority": score["priority"],
         "method": score["method"],
+        "host": (features or {}).get("host"),
+        "port": (features or {}).get("port"),
         "factors": f,
         "llm_source": remediation["source"] if remediation else None,
         "llm_seconds": remediation["seconds"] if remediation else None,

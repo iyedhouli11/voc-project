@@ -90,22 +90,22 @@ import { LoadingStateComponent } from '../../shared/components/loading-state/loa
 
         <div class="metric-grid">
           <div class="metric-card">
-            <div class="metric-label">Severity</div>
+            <div class="metric-label">CVSS (40%)</div>
             <div class="metric-value">{{ formatMetric(finding.aiAnalysis?.severityScore) }}</div>
             <div class="progress"><span [style.width.%]="toPercent(finding.aiAnalysis?.severityScore)"></span></div>
           </div>
           <div class="metric-card">
-            <div class="metric-label">Exploitability</div>
+            <div class="metric-label">Exploitability (25%)</div>
             <div class="metric-value">{{ formatMetric(finding.aiAnalysis?.exploitabilityScore) }}</div>
             <div class="progress"><span [style.width.%]="toPercent(finding.aiAnalysis?.exploitabilityScore)"></span></div>
           </div>
           <div class="metric-card">
-            <div class="metric-label">Business Impact</div>
+            <div class="metric-label">Asset criticality (20%)</div>
             <div class="metric-value">{{ formatMetric(finding.aiAnalysis?.businessImpactScore) }}</div>
             <div class="progress"><span [style.width.%]="toPercent(finding.aiAnalysis?.businessImpactScore)"></span></div>
           </div>
           <div class="metric-card">
-            <div class="metric-label">Urgency</div>
+            <div class="metric-label">Network exposure (15%)</div>
             <div class="metric-value">{{ formatMetric(finding.aiAnalysis?.urgencyScore) }}</div>
             <div class="progress"><span [style.width.%]="toPercent(finding.aiAnalysis?.urgencyScore)"></span></div>
           </div>
@@ -131,6 +131,10 @@ import { LoadingStateComponent } from '../../shared/components/loading-state/loa
         <div class="subsection" *ngIf="finding.aiAnalysis?.priority">
           <h4>Priority</h4>
           <p>{{ finding.aiAnalysis?.priority }}</p>
+          <p class="formula-note" *ngIf="finding.aiAnalysis?.llmSource">
+            Scoring method: {{ finding.aiAnalysis?.method || 'n/a' }} · Remediation by {{ finding.aiAnalysis?.llmSource }}
+            ({{ finding.aiAnalysis?.llmSeconds }} s) · AI suggestion, to be validated by an analyst.
+          </p>
         </div>
       </section>
 
@@ -142,7 +146,7 @@ import { LoadingStateComponent } from '../../shared/components/loading-state/loa
             <strong>{{ weight.percent }}%</strong>
           </div>
         </div>
-        <p class="formula-note">Final Risk Score = Severity × 0.30 + Exploitability × 0.30 + Business Impact × 0.25 + Urgency × 0.15</p>
+        <p class="formula-note">Risk score = CVSS × 0.40 + Exploitability × 0.25 + Asset criticality × 0.20 + Network exposure × 0.15 (rules-v2 adds SSVC escalations for exposed services without authentication)</p>
         <div class="thresholds">
           <div class="threshold-row" *ngFor="let threshold of riskThresholds">
             <span>{{ threshold.label }}</span>

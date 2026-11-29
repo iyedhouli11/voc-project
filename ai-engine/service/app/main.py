@@ -88,7 +88,7 @@ def analyze_one(finding: dict, force: bool = False, with_llm: bool = True) -> di
         remediation = llm.generate_remediation(finding, features, score)
         if remediation.get("fallback"):
             log.warning("LLM fallback for finding %s: %s", fid, remediation.get("error"))
-    note = dojo.add_note(fid, notes_mod.build_note(finding, score, remediation))
+    note = dojo.add_note(fid, notes_mod.build_note(finding, score, remediation, features))
     log.info("finding %s scored %s (%s), note %s", fid, score["risk_score"], score["priority"], note.get("id"))
     return {"finding_id": fid, "title": finding.get("title"), "status": "analysed", **score,
             "scoring_seconds": scoring_seconds,

@@ -51,8 +51,8 @@ interface AiInsightRow {
               <th>AI Score</th>
               <th>AI Level</th>
               <th>Exploitability</th>
-              <th>Business Impact</th>
-              <th>Urgency</th>
+              <th>Asset criticality</th>
+              <th>Exposure</th>
               <th>Priority</th>
             </tr>
           </thead>

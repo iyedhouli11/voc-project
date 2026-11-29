@@ -29,6 +29,73 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         <span>Last synchronized: {{ (lastSynchronized$ | async) | date:'medium' }}</span>
       </div>
 
+      <ng-container *ngIf="overview.kpis as k">
+        <div class="alert-banner" [class.critical]="k.alert.active" [class.ok]="!k.alert.active" role="alert">
+          <strong>{{ k.alert.active ? 'CRITICAL ALERT' : 'No critical alert' }}</strong>
+          <span>{{ k.alert.message }}</span>
+          <span class="alert-links" *ngIf="k.alert.findings.length">
+            <a *ngFor="let f of k.alert.findings" [routerLink]="['/findings', f.id]">#{{ f.id }} {{ f.title }} ({{ f.riskScore }})</a>
+          </span>
+        </div>
+
+        <div class="metrics-grid">
+          <app-metric-card title="Open findings" [value]="k.openFindings" [meta]="'P1 ' + (k.priorityCounts['P1'] || 0) + ' · P2 ' + (k.priorityCounts['P2'] || 0) + ' · P3 ' + (k.priorityCounts['P3'] || 0)" accent="default"></app-metric-card>
+          <app-metric-card title="Remediation rate" [value]="k.remediationRate === null ? 'N/A' : k.remediationRate + '%'" [meta]="k.mitigatedFindings + ' mitigated / ' + (k.mitigatedFindings + k.openFindings)" accent="low"></app-metric-card>
+          <app-metric-card title="MTTR" [value]="k.mttrDays === null ? 'N/A' : k.mttrDays + ' days'" meta="Mean time to remediate" accent="medium"></app-metric-card>
+          <app-metric-card title="SLA overdue" [value]="k.slaOverdue" meta="P1 > 7 d · P2 > 30 d · P3 > 90 d" accent="high"></app-metric-card>
+          <app-metric-card title="AI coverage" [value]="k.aiCoveragePercent === null ? 'N/A' : k.aiCoveragePercent + '%'" [meta]="k.aiAnalysedOpen + ' open findings analysed'" accent="info"></app-metric-card>
+          <app-metric-card title="Max risk score" [value]="k.maxRiskScore ?? 'N/A'" meta="Highest open AI score" accent="critical"></app-metric-card>
+        </div>
+
+        <div class="content-grid lower-grid">
+          <section class="panel">
+            <div class="panel-header">
+              <h3>Top 10 vulnerabilities (AI risk score)</h3>
+            </div>
+            <div class="table-wrap" *ngIf="k.top10.length; else noData">
+              <table>
+                <thead>
+                  <tr><th>#</th><th>Finding</th><th>Asset</th><th>Severity</th><th>Score</th><th>Priority</th><th>Age</th></tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let item of k.top10; let i = index" [routerLink]="['/findings', item.id]" class="clickable-row">
+                    <td>{{ i + 1 }}</td>
+                    <td>{{ item.title }}</td>
+                    <td>{{ item.asset }}{{ item.port ? ':' + item.port : '' }}</td>
+                    <td><app-severity-badge [severity]="item.severity"></app-severity-badge></td>
+                    <td>{{ item.riskScore }}<span class="estimated" *ngIf="item.estimated" title="No AI analysis yet: estimated from severity"> (est.)</span></td>
+                    <td>{{ item.priority }}</td>
+                    <td>{{ item.ageDays }} d</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-header">
+              <h3>Risk score per asset</h3>
+            </div>
+            <div class="table-wrap" *ngIf="k.scorePerAsset.length; else noData">
+              <table>
+                <thead>
+                  <tr><th>Asset</th><th>Open</th><th>Max</th><th>Avg</th><th>P1/P2</th></tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let a of k.scorePerAsset">
+                    <td>{{ a.asset }}</td>
+                    <td>{{ a.openFindings }}</td>
+                    <td [ngClass]="(a.riskLevel || '').toLowerCase()">{{ a.maxScore }}</td>
+                    <td>{{ a.avgScore }}</td>
+                    <td>{{ a.p1 }} / {{ a.p2 }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </ng-container>
+
       <div class="metrics-grid">
         <app-metric-card title="Total Findings" [value]="overview.totalFindings" meta="Current DefectDojo inventory" accent="default"></app-metric-card>
         <app-metric-card title="Critical" [value]="overview.critical" meta="Urgent remediation" accent="critical"></app-metric-card>
@@ -199,6 +266,25 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
   `,
   styles: [
     `
+      .alert-banner {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem 1rem;
+        align-items: center;
+        border-radius: 14px;
+        padding: 0.9rem 1.1rem;
+        margin-bottom: 1rem;
+        border: 1px solid rgba(148, 163, 184, 0.2);
+      }
+      .alert-banner.critical { background: rgba(220, 38, 38, 0.16); border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }
+      .alert-banner.ok { background: rgba(21, 128, 61, 0.12); color: #bbf7d0; }
+      .alert-links { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+      .alert-links a { color: #fca5a5; }
+      .estimated { color: #93a3bd; font-size: 0.75rem; }
+      td.critical { color: #fca5a5; }
+      td.high { color: #fdba74; }
+      td.medium { color: #fde68a; }
+      td.low { color: #93c5fd; }
       .page-header {
         display: flex;
         justify-content: space-between;
@@ -523,6 +609,9 @@ export class OverviewPageComponent implements OnInit {
   }
 
   overallRiskScore(overview: DashboardOverview): number | null {
+    if (overview.overallRiskScore !== undefined) {
+      return overview.overallRiskScore;
+    }
     const values = overview.recentFindings
       .map((finding) => finding.aiAnalysis?.aiRiskScore)
       .filter((value): value is number => typeof value === 'number');
@@ -555,7 +644,7 @@ export class OverviewPageComponent implements OnInit {
   }
 
   systemHealthStatus(overview: DashboardOverview): string {
-    return overview.totalFindings > 0 ? 'Operational' : 'Unknown';
+    return (overview.totalFindingsAllStatuses ?? overview.totalFindings) > 0 ? 'Operational' : 'Unknown';
   }
 
   donutGradient(overview: DashboardOverview): string {
@@ -569,7 +658,7 @@ export class OverviewPageComponent implements OnInit {
   }
 
   aiRiskBuckets(overview: DashboardOverview): Array<{ label: string; value: number; percent: number }> {
-    const scores = overview.recentFindings
+    const scores = overview.aiScores ?? overview.recentFindings
       .map((item) => item.aiAnalysis?.aiRiskScore)
       .filter((value): value is number => typeof value === 'number');
 
@@ -599,6 +688,19 @@ export class OverviewPageComponent implements OnInit {
   }
 
   topRisks(overview: DashboardOverview): Array<{ id: number; title: string; severity: string; aiScore: number | null; aiLevel: string | null; port: string | number | null; asset: string | null; status: string; lastSeen: string }> {
+    if (overview.topRisks) {
+      return overview.topRisks.slice(0, 6).map((item) => ({
+        id: item.id,
+        title: item.title,
+        asset: item.asset,
+        port: item.port ?? 'N/A',
+        severity: item.severity || 'Info',
+        aiScore: item.estimated ? null : item.riskScore,
+        aiLevel: item.estimated ? null : item.riskLevel,
+        status: 'Active',
+        lastSeen: new Date(Date.now() - item.ageDays * 86400000).toISOString(),
+      }));
+    }
     return [...overview.recentFindings]
       .sort((left, right) => {
         const leftScore = left.aiAnalysis?.aiRiskScore ?? -1;
@@ -635,8 +737,8 @@ export class OverviewPageComponent implements OnInit {
     return [
       { label: 'Highest AI Risk', title: items[0].title, value: items[0].value },
       { label: 'Most Exploitable', title: items.slice().sort((a, b) => (b.aiAnalysis?.exploitabilityScore ?? 0) - (a.aiAnalysis?.exploitabilityScore ?? 0))[0].title, value: items.slice().sort((a, b) => (b.aiAnalysis?.exploitabilityScore ?? 0) - (a.aiAnalysis?.exploitabilityScore ?? 0))[0].aiAnalysis?.exploitabilityScore ?? null },
-      { label: 'Highest Business Impact', title: items.slice().sort((a, b) => (b.aiAnalysis?.businessImpactScore ?? 0) - (a.aiAnalysis?.businessImpactScore ?? 0))[0].title, value: items.slice().sort((a, b) => (b.aiAnalysis?.businessImpactScore ?? 0) - (a.aiAnalysis?.businessImpactScore ?? 0))[0].aiAnalysis?.businessImpactScore ?? null },
-      { label: 'Most Urgent', title: items.slice().sort((a, b) => (b.aiAnalysis?.urgencyScore ?? 0) - (a.aiAnalysis?.urgencyScore ?? 0))[0].title, value: items.slice().sort((a, b) => (b.aiAnalysis?.urgencyScore ?? 0) - (a.aiAnalysis?.urgencyScore ?? 0))[0].aiAnalysis?.urgencyScore ?? null },
+      { label: 'Most Critical Asset', title: items.slice().sort((a, b) => (b.aiAnalysis?.businessImpactScore ?? 0) - (a.aiAnalysis?.businessImpactScore ?? 0))[0].title, value: items.slice().sort((a, b) => (b.aiAnalysis?.businessImpactScore ?? 0) - (a.aiAnalysis?.businessImpactScore ?? 0))[0].aiAnalysis?.businessImpactScore ?? null },
+      { label: 'Most Exposed', title: items.slice().sort((a, b) => (b.aiAnalysis?.urgencyScore ?? 0) - (a.aiAnalysis?.urgencyScore ?? 0))[0].title, value: items.slice().sort((a, b) => (b.aiAnalysis?.urgencyScore ?? 0) - (a.aiAnalysis?.urgencyScore ?? 0))[0].aiAnalysis?.urgencyScore ?? null },
     ];
   }
 

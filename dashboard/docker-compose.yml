@@ -9,12 +9,14 @@ services:
       PORT: 8081
       DD_API_URL: http://host.docker.internal:8080/api/v2
       FRONTEND_URL: http://localhost:4200
+      AI_ENGINE_URL: http://voc-ai-engine:8000
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"   # no auth on the API yet: local access only
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
       - dashboard_internal
+      - ai-engine_ai_internal   # reach the AI engine health endpoint (start ai-engine first)
 
   dashboard-frontend:
     build:
@@ -23,7 +25,7 @@ services:
         API_BASE_URL: http://localhost:8081/api
     container_name: voc-dashboard-frontend
     ports:
-      - "4200:80"
+      - "127.0.0.1:4200:80"
     depends_on:
       - dashboard-backend
     networks:
@@ -73,6 +75,8 @@ networks:
   defectdojo_default:
     external: true
   greenbone-community-edition_default:
+    external: true
+  ai-engine_ai_internal:
     external: true
 
 volumes:
