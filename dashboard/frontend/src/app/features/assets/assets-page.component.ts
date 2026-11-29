@@ -87,7 +87,7 @@ interface AssetSummaryRow {
   ],
 })
 export class AssetsPageComponent implements OnInit {
-  assets$?: Observable<AssetSummaryRow[]>;
+  assets$?: Observable<AssetSummaryRow[] | null>;
 
   errorMessage = '';
 

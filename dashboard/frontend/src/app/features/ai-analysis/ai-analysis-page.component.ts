@@ -108,7 +108,7 @@ interface AiInsightRow {
   ],
 })
 export class AiAnalysisPageComponent implements OnInit {
-  insights$?: Observable<{ coverage: number; total: number; averageRisk: number | null; highestRisk: AiInsightRow | null; criticalCount: number; highCount: number; rows: AiInsightRow[] }>;
+  insights$?: Observable<{ coverage: number; total: number; averageRisk: number | null; highestRisk: AiInsightRow | null; criticalCount: number; highCount: number; rows: AiInsightRow[] } | null>;
 
   errorMessage = '';
 
