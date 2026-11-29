@@ -39,7 +39,7 @@ DEFAULT_TEMPLATE = ("Apply the vendor patch or upgrade the affected component, r
 
 def build_prompt(finding: dict, features: dict, score: dict) -> str:
     details = (finding.get("description") or "")
-    details = details.split("================ AI SECURITY ANALYSIS")[0].strip()[:1200]
+    details = details.split("================ AI SECURITY ANALYSIS")[0].strip()[:700]  # shorter prompt = faster CPU prompt evaluation
     return PROMPT.format(
         title=finding.get("title", ""),
         severity=finding.get("severity", ""),

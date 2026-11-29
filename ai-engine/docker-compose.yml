@@ -6,6 +6,10 @@ services:
   ollama:
     image: ollama/ollama:latest
     container_name: voc-ollama
+    environment:
+      # 11 GB VM: never keep Mistral and Phi-3 in RAM together (that caused swapping and timeouts)
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
     volumes:
       - ollama_models:/root/.ollama
     ports:
