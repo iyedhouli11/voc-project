@@ -15,7 +15,7 @@ from app.config import ASSET_CRITICALITY_FILE
 from app.dojo import DojoClient
 
 COLUMNS = ["finding_id", "title", "severity", "host", "port", "cves", "cvss", "exploitability",
-           "asset_criticality", "exposure", "severity_num", "rules_score", "rules_priority", "manual_priority"]
+           "asset_criticality", "exposure", "severity_num", "rules_score", "rules_v1_priority", "rules_priority", "manual_priority"]
 
 
 def main(path: str):
@@ -28,7 +28,8 @@ def main(path: str):
         rows.append({"finding_id": f["id"], "title": f.get("title", "")[:150], "severity": f.get("severity"),
                      "host": x["host"], "port": x["port"], "cves": " ".join(x["cves"]),
                      **{k: x[k] for k in scoring.FEATURE_ORDER},
-                     "rules_score": s, "rules_priority": scoring.priority_from_score(s), "manual_priority": ""})
+                     "rules_score": s, "rules_v1_priority": scoring.priority_from_score(s),
+                     "rules_priority": scoring.rules_priority(x, s), "manual_priority": ""})
     with open(path, "w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=COLUMNS)
         writer.writeheader()

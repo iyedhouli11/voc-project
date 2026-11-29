@@ -51,7 +51,7 @@ def test_asset_override_and_product():
 def test_rules_score_and_priority():
     s = scoring.score_finding(feat.build_features(OPENVAS_REDIS))
     # 7.5*.40 + 9*.25 + 5*.20 + 9*.15 = 3 + 2.25 + 1 + 1.35 = 7.6
-    assert s["risk_score"] == 7.6 and s["priority"] == "P2" and s["method"] == scoring.RULES_VERSION
+    assert s["risk_score"] == 7.6 and s["priority"] == "P1" and s["rules_priority"] == "P1" and s["method"] == scoring.RULES_VERSION
 
 
 def test_info_is_capped():
@@ -65,7 +65,7 @@ def test_note_roundtrip():
     rem = {"text": "1. Set requirepass\n2. Bind 127.0.0.1", "source": "ollama:mistral", "seconds": 12.3, "fallback": False}
     entry = notes.build_note(OPENVAS_REDIS, s, rem)
     parsed = notes.parse_note(entry)
-    assert parsed["risk_score"] == 7.6 and parsed["priority"] == "P2"
+    assert parsed["risk_score"] == 7.6 and parsed["priority"] == "P1"
     assert parsed["remediation"].startswith("1. Set requirepass")
     latest = notes.latest_ai_note([{"id": 1, "entry": "human note", "date": "2026-11-29T10:00"},
                                    {"id": 2, "entry": entry, "date": "2026-11-29T11:00"}])
@@ -100,7 +100,7 @@ def test_api_analyze_writes_note(monkeypatch):
     r = client.post("/findings/186/analyze")
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["note_id"] == 99 and body["priority"] == "P2" and body["llm"]["source"] == "ollama:mistral"
+    assert body["note_id"] == 99 and body["priority"] == "P1" and body["llm"]["source"] == "ollama:mistral"
     assert "[VOC-AI]" in written[0]
     # second call is skipped because a note already exists
     monkeypatch.setattr(main.dojo, "notes", lambda fid: [{"id": 99, "entry": written[0], "date": "x"}])
@@ -190,3 +190,12 @@ def test_label_cli_groups_and_saves(tmp_path, monkeypatch):
     label_cli.main(str(src), str(dst))
     out = dst.read_text()
     assert out.count("P4") == 2 and "P1" in out
+
+
+def test_rules_v2_escalation():
+    base = {"cvss": 7.5, "exploitability": 9.0, "asset_criticality": 5.0, "exposure": 9.0, "severity_num": 3}
+    assert scoring.rules_priority(base, scoring.rules_score(base)) == "P1"          # no auth on exposed redis
+    cve = {**base, "cvss": 8.0, "exploitability": 4.0}
+    assert scoring.rules_priority(cve, scoring.rules_score(cve)) == "P2"            # high CVE on exposed port
+    info = {**base, "severity_num": 0}
+    assert scoring.rules_priority(info, scoring.rules_score(info)) == "P4"          # info never escalated

@@ -18,7 +18,7 @@ import sys
 
 import joblib
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.metrics import f1_score, accuracy_score, classification_report, confusion_matrix
 from sklearn.model_selection import StratifiedKFold, cross_val_predict, train_test_split
 
 from app.scoring import FEATURE_ORDER
@@ -28,6 +28,7 @@ LABELS = ["P1", "P2", "P3", "P4"]
 
 def load(path: str):
     X, y, rules = [], [], []
+    v1 = []
     with open(path, encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
             label = (row.get("manual_priority") or "").strip().upper()
@@ -36,6 +37,8 @@ def load(path: str):
             X.append([float(row[c]) for c in FEATURE_ORDER])
             y.append(label)
             rules.append(row["rules_priority"])
+            v1.append(row.get("rules_v1_priority") or row["rules_priority"])
+    load.rules_v1 = v1
     return X, y, rules
 
 
@@ -54,9 +57,11 @@ def main(csv_path: str, model_path: str, test_size: float = 0.3):
     X, y, rules = dedupe(X_all, y_all, rules_all)
     print(f"[i] {len(y_all)} labelled rows, {len(y)} unique after removing duplicates")
     if len(y) < 20:
-        labels = [l for l in LABELS if l in set(y_all)]
+        labels = [l for l in LABELS if l in set(y_all) | set(rules_all)]
         print(json.dumps({"rows_labelled": len(y_all), "unique_rows": len(y),
+                          "rules_v1_accuracy_all_rows": round(accuracy_score(y_all, load.rules_v1), 3),
                           "rules_accuracy_all_rows": round(accuracy_score(y_all, rules_all), 3),
+                          "rules_macro_f1_all_rows": round(f1_score(y_all, rules_all, average="macro", zero_division=0), 3),
                           "rules_accuracy_unique_rows": round(accuracy_score(y, rules), 3),
                           "labels": labels,
                           "rules_confusion_matrix_all_rows": confusion_matrix(y_all, rules_all, labels=labels).tolist()},
@@ -70,7 +75,7 @@ def main(csv_path: str, model_path: str, test_size: float = 0.3):
     clf = RandomForestClassifier(n_estimators=200, max_depth=6, random_state=42, class_weight="balanced")
     clf.fit(X_tr, y_tr)
     pred = clf.predict(X_te)
-    labels = [l for l in LABELS if l in set(y)]
+    labels = [l for l in LABELS if l in set(y) | set(rules)]
     folds = max(2, min(5, min(y.count(c) for c in set(y))))
     cv_pred = cross_val_predict(RandomForestClassifier(n_estimators=200, max_depth=6, random_state=42,
                                                        class_weight="balanced"),
