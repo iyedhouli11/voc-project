@@ -12,13 +12,13 @@ import { SettingsPageComponent } from './features/settings/settings-page.compone
 
 export const routes: Routes = [
   { path: '', redirectTo: '/overview', pathMatch: 'full' },
-  { path: 'overview', component: OverviewPageComponent },
-  { path: 'findings', component: FindingsPageComponent },
-  { path: 'findings/:id', component: FindingDetailsPageComponent },
-  { path: 'scans', component: ScansPageComponent },
-  { path: 'ai-analysis', component: AiAnalysisPageComponent },
-  { path: 'assets', component: AssetsPageComponent },
-  { path: 'analytics', component: AnalyticsPageComponent },
-  { path: 'reports', component: ReportsPageComponent },
-  { path: 'settings', component: SettingsPageComponent },
+  { path: 'overview', component: OverviewPageComponent, data: { title: 'Overview' } },
+  { path: 'findings', component: FindingsPageComponent, data: { title: 'Findings' } },
+  { path: 'findings/:id', component: FindingDetailsPageComponent, data: { title: 'Finding details' } },
+  { path: 'scans', component: ScansPageComponent, data: { title: 'Scans' } },
+  { path: 'ai-analysis', component: AiAnalysisPageComponent, data: { title: 'AI Security' } },
+  { path: 'assets', component: AssetsPageComponent, data: { title: 'Assets' } },
+  { path: 'analytics', component: AnalyticsPageComponent, data: { title: 'Analytics' } },
+  { path: 'reports', component: ReportsPageComponent, data: { title: 'Reports' } },
+  { path: 'settings', component: SettingsPageComponent, data: { title: 'Settings' } },
 ];

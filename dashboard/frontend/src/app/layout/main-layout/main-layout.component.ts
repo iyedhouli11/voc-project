@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
-import { Observable } from 'rxjs';
+import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { Observable, filter } from 'rxjs';
 
 import { DashboardApiService } from '../../core/services/dashboard-api.service';
 import { SystemHealth } from '../../core/models/system-health.model';
@@ -49,10 +49,22 @@ export class MainLayoutComponent implements OnInit {
   pageTitle = 'Overview';
   health$?: Observable<SystemHealth>;
 
-  constructor(private readonly api: DashboardApiService) {}
+  constructor(
+    private readonly api: DashboardApiService,
+    private readonly router: Router,
+    private readonly route: ActivatedRoute,
+  ) {}
 
   ngOnInit(): void {
     this.health$ = this.api.systemHealth();
+    this.updateTitle();
+    this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => this.updateTitle());
+  }
+
+  private updateTitle(): void {
+    let child = this.route.firstChild;
+    while (child?.firstChild) child = child.firstChild;
+    this.pageTitle = child?.snapshot.data?.['title'] || 'Overview';
   }
 
   onRefresh(): void {
