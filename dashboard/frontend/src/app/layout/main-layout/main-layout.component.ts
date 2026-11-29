@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { Observable, catchError, filter, of } from 'rxjs';
 
@@ -56,6 +57,7 @@ export class MainLayoutComponent implements OnInit {
     private readonly api: DashboardApiService,
     private readonly router: Router,
     private readonly route: ActivatedRoute,
+    private readonly title: Title,
   ) {}
 
   ngOnInit(): void {
@@ -73,6 +75,7 @@ export class MainLayoutComponent implements OnInit {
     let child = this.route.firstChild;
     while (child?.firstChild) child = child.firstChild;
     this.pageTitle = child?.snapshot.data?.['title'] || 'Overview';
+    this.title.setTitle(`${this.pageTitle} · VOC`);
   }
 
   onRefresh(): void {
