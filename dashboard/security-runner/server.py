@@ -25,6 +25,10 @@ SCANNERS_ROOT = os.getenv("SCANNERS_ROOT", "/scanners")
 NMAP_TIMEOUT_SECONDS = int(os.getenv("NMAP_TIMEOUT_SECONDS", "600"))
 OPENVAS_TIMEOUT_SECONDS = int(os.getenv("OPENVAS_TIMEOUT_SECONDS", "900"))
 MAX_CONCURRENT_JOBS = int(os.getenv("MAX_CONCURRENT_JOBS", "2"))
+AI_ENGINE_URL = os.getenv("AI_ENGINE_URL", "http://voc-ai-engine:8000").rstrip("/")
+VOC_AI_API_KEY = os.getenv("VOC_AI_API_KEY", "")
+AI_ANALYSIS_ENABLED = os.getenv("AI_ANALYSIS_ENABLED", "true").lower() in {"1", "true", "yes"}
+AI_TIMEOUT_SECONDS = int(os.getenv("AI_TIMEOUT_SECONDS", "900"))
 
 NMAP_SCRIPT = os.path.join(SCRIPTS_ROOT, "scan_and_import.py")
 OPENVAS_SCRIPT = os.path.join(SCANNERS_ROOT, "openvas_run_scan.py")
@@ -115,6 +119,49 @@ def parse_finding_count(output):
         return None
     value = int(match.group(1))
     return value if value >= 0 else None
+
+
+def parse_test_id(output):
+    matches = re.findall(r"test_id=(\d+)", output or "")
+    return int(matches[-1]) if matches else None
+
+
+def run_ai_analysis(job_id, test_id):
+    """Ask the AI engine to score (and explain) the findings of the imported test.
+
+    A failure here never fails the scan: findings are already in DefectDojo and can be
+    analysed later with POST /analyze/batch. The outcome is stored on the job as ai_analysis.
+    """
+    if not AI_ANALYSIS_ENABLED:
+        return {"status": "disabled"}
+    if not test_id:
+        return {"status": "skipped", "reason": "DefectDojo test id unknown"}
+    set_job_status(job_id, JOB_STATUS["AI_ANALYSIS"])
+    headers = {"Content-Type": "application/json"}
+    if VOC_AI_API_KEY:
+        headers["X-API-Key"] = VOC_AI_API_KEY
+    try:
+        response = requests.post(
+            f"{AI_ENGINE_URL}/analyze/batch",
+            json={"test_id": int(test_id)},
+            headers=headers,
+            timeout=AI_TIMEOUT_SECONDS,
+        )
+    except requests.RequestException as exc:
+        return {"status": "failed", "reason": safe_summary(str(exc))}
+    if response.status_code >= 400:
+        return {"status": "failed", "reason": f"AI engine HTTP {response.status_code}"}
+    try:
+        payload = response.json()
+    except ValueError:
+        return {"status": "failed", "reason": "AI engine returned invalid JSON"}
+    summary = {k: payload.get(k) for k in ("selected", "analysed", "skipped", "errors", "total_seconds") if k in payload}
+    summary["scoring_seconds_max"] = payload.get("max_scoring_seconds")
+    summary["llm_seconds_max"] = payload.get("max_llm_seconds")
+    if isinstance(summary.get("errors"), list):
+        summary["errors"] = len(summary["errors"])
+    summary["status"] = "completed"
+    return summary
 
 
 def sync_dojo_metadata(job):
@@ -212,6 +259,7 @@ def create_job(job_id, scan_type, target, ports):
         "finding_count": None,
         "dojo_test_id": None,
         "dojo_engagement_id": None,
+        "ai_analysis": None,
         "created_at": timestamp,
         "updated_at": timestamp,
     }
@@ -261,6 +309,13 @@ def reports_writable():
         return False
 
 
+def ai_engine_reachable():
+    try:
+        return requests.get(f"{AI_ENGINE_URL}/health", timeout=5).status_code == 200
+    except requests.RequestException:
+        return False
+
+
 def executor_error(code, message):
     return {"code": code, "message": safe_summary(message)}
 
@@ -303,10 +358,15 @@ def run_nmap_job(job):
     job = get_job(job_id)
     if job:
         job["finding_count"] = parse_finding_count(combined) or job.get("finding_count")
+        parsed_test_id = parse_test_id(combined)
+        if parsed_test_id:
+            job["dojo_test_id"] = parsed_test_id
         sync_dojo_metadata(job)
 
+    ai_result = run_ai_analysis(job_id, job.get("dojo_test_id") if job else parse_test_id(combined))
     set_job_status(job_id, JOB_STATUS["COMPLETED"], {
         "finding_count": job.get("finding_count") if job else parse_finding_count(combined),
+        "ai_analysis": ai_result,
         "error": None,
     })
 
@@ -314,12 +374,16 @@ def run_nmap_job(job):
 def run_openvas_job(job):
     job_id = job["job_id"]
     target = validate_target(job["target"])
+    ports = validate_ports(job.get("target_ports")) if job.get("target_ports") else None
     output_name = f"{job_id}.xml"
+    test_title = f"runner-{job_id}"
     xml_path = str(Path(REPORTS_PATH) / output_name)
 
     set_job_status(job_id, JOB_STATUS["RUNNING"])
 
     scan_cmd = ["python3", OPENVAS_SCRIPT, target, output_name]
+    if ports:
+        scan_cmd.append(ports)
     proc = subprocess.Popen(
         scan_cmd,
         stdout=subprocess.PIPE,
@@ -351,7 +415,7 @@ def run_openvas_job(job):
     set_job_status(job_id, JOB_STATUS["IMPORTING"])
 
     import_proc = subprocess.Popen(
-        ["python3", OPENVAS_IMPORT_SCRIPT, xml_path],
+        ["python3", OPENVAS_IMPORT_SCRIPT, xml_path, test_title],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -376,10 +440,15 @@ def run_openvas_job(job):
     job = get_job(job_id)
     if job:
         job["finding_count"] = parse_finding_count(combined_import) or job.get("finding_count")
+        parsed_test_id = parse_test_id(combined_import)
+        if parsed_test_id:
+            job["dojo_test_id"] = parsed_test_id
         sync_dojo_metadata(job)
 
+    ai_result = run_ai_analysis(job_id, job.get("dojo_test_id") if job else parse_test_id(combined_import))
     set_job_status(job_id, JOB_STATUS["COMPLETED"], {
         "finding_count": job.get("finding_count") if job else parse_finding_count(combined_import),
+        "ai_analysis": ai_result,
         "error": None,
     })
 
@@ -406,6 +475,7 @@ def internal_health():
         "defectdojo": defectdojo_reachable(),
         "scripts_present": runner_files_available(),
         "reports_writable": reports_writable(),
+        "ai_engine": ai_engine_reachable(),
         "required_paths": {
             "nmap_script": os.path.exists(NMAP_SCRIPT),
             "openvas_script": os.path.exists(OPENVAS_SCRIPT),
@@ -445,7 +515,11 @@ def create_scan():
         if not ports:
             return jsonify({"message": "Ports are required for Nmap scans."}), 400
     else:
-        ports = None
+        # OpenVAS: ports are optional (default port list "All IANA assigned TCP").
+        try:
+            ports = validate_ports(port_value) if port_value else None
+        except ValueError as exc:
+            return jsonify({"message": str(exc)}), 400
 
     job = create_job(job_id, scan_type, target, ports)
     threading.Thread(target=run_scan_job, args=(job,), daemon=True).start()
@@ -475,6 +549,7 @@ def get_scan(job_id):
         "finding_count": job.get("finding_count"),
         "dojo_test_id": job.get("dojo_test_id"),
         "dojo_engagement_id": job.get("dojo_engagement_id"),
+        "ai_analysis": job.get("ai_analysis"),
         "created_at": job["created_at"],
         "updated_at": job["updated_at"],
     })

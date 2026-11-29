@@ -116,6 +116,7 @@ import { LoadingStateComponent } from '../../shared/components/loading-state/loa
           <div><span class="label">Completed</span><strong>{{ selected.completed_at ? (selected.completed_at | date:'medium') : 'In progress' }}</strong></div>
           <div><span class="label">Finding Count</span><strong>{{ selected.finding_count ?? 'N/A' }}</strong></div>
           <div><span class="label">DefectDojo Test ID</span><strong>{{ selected.dojo_test_id ?? 'N/A' }}</strong></div>
+          <div><span class="label">AI analysis</span><strong>{{ aiSummary(selected) }}</strong></div>
         </div>
 
         <div class="detail-error" *ngIf="selected.error">
@@ -266,6 +267,16 @@ export class ScansPageComponent implements OnInit, OnDestroy {
         this.errorMessage = 'Cancellation is not available for this job.';
       },
     });
+  }
+
+  aiSummary(job: ScanRun): string {
+    const ai = job.ai_analysis;
+    if (!ai) return String(job.status || '').toUpperCase() === 'AI_ANALYSIS' ? 'Running...' : 'N/A';
+    if (ai.status === 'completed') {
+      const llm = ai.llm_seconds_max != null ? ` · LLM max ${ai.llm_seconds_max}s` : '';
+      return `${ai.analysed ?? 0}/${ai.selected ?? 0} analysed${llm}`;
+    }
+    return ai.reason ? `${ai.status}: ${ai.reason}` : String(ai.status || 'N/A');
   }
 
   statusClass(status: string | null | undefined): string {

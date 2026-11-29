@@ -33,6 +33,7 @@ function createJob({ scan_type, scanner, target, target_ports }) {
     finding_count: null,
     dojo_test_id: null,
     dojo_engagement_id: null,
+    ai_analysis: null,
     created_at: now,
     createdAt: now,
     updated_at: now,

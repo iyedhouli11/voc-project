@@ -13,8 +13,9 @@ import sys
 import re
 from datetime import date
 
-DOJO_URL = "http://localhost:8080"
-API_KEY = os.getenv("API_KEY", "")
+# Inside the security-runner container DefectDojo is reached as nginx:8080 (DD_API_URL); on the host, localhost:8080.
+DOJO_URL = (os.getenv("DOJO_URL") or os.getenv("DD_API_URL", "http://localhost:8080")).replace("/api/v2", "").rstrip("/")
+API_KEY = os.getenv("API_KEY") or os.getenv("DD_API_TOKEN") or os.getenv("DOJO_API_TOKEN", "")
 ENGAGEMENT_NAME = "Sprint1-Infrastructure-Setup"
 HEADERS = {"Authorization": f"Token {API_KEY}", "Content-Type": "application/json"}
 
@@ -30,9 +31,14 @@ xml_path = f"/tmp/scan_{target.replace('.', '_')}_{ports.replace(',', '_')}.xml"
 
 # --- Étape 1 : Lancer Nmap avec vulners ---
 print(f"[*] Scan de {target}:{ports} en cours...")
-cmd = ["sudo", "nmap", "-sV", "--script", "vulners", "-p", ports, target, "-oX", xml_path]
+cmd = ["nmap", "-sV", "--script", "vulners", "-p", ports, target, "-oX", xml_path]
+if os.geteuid() != 0:
+    cmd.insert(0, "sudo")  # on the host; the runner container already runs nmap as root
 result = subprocess.run(cmd, capture_output=True, text=True)
 print(result.stdout[-1500:])  # affiche la fin de la sortie console
+if result.returncode != 0 or not os.path.exists(xml_path):
+    print(f"[!] Nmap a échoué (code {result.returncode}): {result.stderr[-500:]}")
+    sys.exit(2)
 
 # --- Étape 2 : Parser le XML ---
 tree = ET.parse(xml_path)
@@ -133,4 +139,6 @@ for f in findings:
     else:
         print(f"  ✘ {f['title']}: {r.status_code}")
 
-print(f"\n[✔] {created}/{len(findings)} findings importés dans DefectDojo (Test ID {test_id}).")
+print(f"\n[✔] {created}/{len(findings)} findings imported into DefectDojo (test_id={test_id}).")
+if created == 0:
+    sys.exit(3)

@@ -35,13 +35,18 @@ services:
     build:
       context: ./security-runner
     container_name: voc-security-runner
+    # Secrets come only from the env files (never committed):
+    #   backend/.env -> DD_API_TOKEN
+    #   ../.env      -> VOC_AI_API_KEY, OPENVAS_USERNAME, OPENVAS_PASSWORD
     env_file:
       - ./backend/.env
+      - ../.env
     environment:
       PORT: 8082
       DD_API_URL: http://nginx:8080/api/v2
-      OPENVAS_USERNAME: ${OPENVAS_USERNAME:-admin}
-      OPENVAS_PASSWORD: ${OPENVAS_PASSWORD:-admin}
+      DOJO_URL: http://nginx:8080          # overrides any host value from ../.env
+      AI_ENGINE_URL: http://voc-ai-engine:8000
+      AI_TIMEOUT_SECONDS: "900"
       OPENVAS_SOCKET_PATH: /run/gvmd/gvmd.sock
       REPORTS_PATH: /reports
       SCRIPTS_ROOT: /scripts
@@ -63,6 +68,7 @@ services:
       - dashboard_internal
       - defectdojo_default
       - greenbone-community-edition_default
+      - ai-engine_ai_internal
     cap_add:
       - NET_ADMIN
       - NET_RAW

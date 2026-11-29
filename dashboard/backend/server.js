@@ -281,6 +281,7 @@ function normalizeScanJob(job) {
     dojoTestId: job?.dojo_test_id ?? null,
     dojo_engagement_id: job?.dojo_engagement_id ?? null,
     dojoEngagementId: job?.dojo_engagement_id ?? null,
+    ai_analysis: job?.ai_analysis ?? null,
   };
 }
 
@@ -329,6 +330,7 @@ async function refreshRunnerJob(jobId) {
       finding_count: result.finding_count ?? current.finding_count ?? null,
       dojo_test_id: result.dojo_test_id ?? current.dojo_test_id ?? null,
       dojo_engagement_id: result.dojo_engagement_id ?? current.dojo_engagement_id ?? null,
+      ai_analysis: result.ai_analysis ?? current.ai_analysis ?? null,
     };
     return updateJob(jobId, patch);
   } catch (_error) {
