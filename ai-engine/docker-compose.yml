@@ -1,0 +1,42 @@
+# VOC layer 3 - AI engine (FastAPI) + local LLM (Ollama). No cloud API is used.
+# Start:  cd ~/voc-project/ai-engine && docker compose up -d --build
+# Model:  docker exec voc-ollama ollama pull mistral
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: voc-ollama
+    volumes:
+      - ollama_models:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    networks: [ai_internal]
+    restart: unless-stopped
+
+  ai-engine:
+    build: ./service
+    container_name: voc-ai-engine
+    env_file: ../.env            # DOJO_API_TOKEN, VOC_AI_API_KEY (never committed)
+    environment:
+      DOJO_URL: http://nginx:8080
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral}
+      LLM_MIN_SCORE: "7.0"
+      MODEL_PATH: /data/risk_model.joblib
+      ASSET_CRITICALITY_FILE: /data/asset_criticality.json
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on: [ollama]
+    networks: [ai_internal, defectdojo_default]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+networks:
+  ai_internal:
+    driver: bridge
+  defectdojo_default:
+    external: true
+
+volumes:
+  ollama_models:

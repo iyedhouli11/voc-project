@@ -1,0 +1,139 @@
+import json
+
+import pytest
+
+from app import features as feat, llm, notes, scoring
+
+OPENVAS_REDIS = {
+    "id": 186, "severity": "High", "test": 49, "known_exploited": False, "epss_score": None,
+    "title": "Redis Server No Password (TCP)_192.168.100.21_6379/tcp",
+    "description": "**Name**: Redis Server No Password (TCP)\n**Host**: 192.168.100.21\n**Port**: 6379/tcp\n"
+                   "**Threat**: High\n**Severity**: 7.5\n**Description**: Redis Server is not protected with a password.",
+    "vulnerability_ids": [],
+}
+NMAP_CVE = {
+    "id": 300, "severity": "High", "known_exploited": False, "epss_score": None,
+    "title": "Redis key-value store 4.0.14 - CVE-2021-21309 (port 6379)",
+    "description": "Detected via Nmap+vulners on port 6379. Service: Redis key-value store 4.0.14. "
+                   "Reference: https://vulners.com/cve/CVE-2021-21309",
+    "vulnerability_ids": [{"vulnerability_id": "CVE-2021-21309"}],
+}
+INFO = {"id": 1, "severity": "Info", "title": "OS Detection Consolidation and Reporting_192.168.100.21_general/tcp",
+        "description": "**Host**: 192.168.100.21\n**Port**: general/tcp\n**Severity**: 0.0"}
+
+
+def test_openvas_features():
+    x = feat.build_features(OPENVAS_REDIS)
+    assert x["cvss"] == 7.5 and x["sources"]["cvss"] == "openvas_severity"
+    assert x["port"] == 6379 and x["host"] == "192.168.100.21"
+    assert x["exploitability"] == 9.0  # no password = trivially exploitable
+    assert x["exposure"] == 9.0
+
+
+def test_nmap_features_cve_and_severity_fallback():
+    x = feat.build_features(NMAP_CVE)
+    assert x["cves"] == ["CVE-2021-21309"]
+    assert x["sources"]["cvss"] == "severity_label" and x["cvss"] == 8.0
+    assert x["exploitability"] == 4.0
+
+
+def test_kev_wins():
+    x = feat.build_features({**NMAP_CVE, "known_exploited": True})
+    assert x["exploitability"] == 10.0
+
+
+def test_asset_override_and_product():
+    assert feat.asset_criticality(OPENVAS_REDIS, None, {"192.168.100.21": "very high"})[0] == 10.0
+    assert feat.asset_criticality(OPENVAS_REDIS, "low", {})[0] == 3.0
+    assert feat.asset_criticality(OPENVAS_REDIS, None, {})[0] == 5.0
+
+
+def test_rules_score_and_priority():
+    s = scoring.score_finding(feat.build_features(OPENVAS_REDIS))
+    # 7.5*.40 + 9*.25 + 5*.20 + 9*.15 = 3 + 2.25 + 1 + 1.35 = 7.6
+    assert s["risk_score"] == 7.6 and s["priority"] == "P2" and s["method"] == scoring.RULES_VERSION
+
+
+def test_info_is_capped():
+    s = scoring.score_finding(feat.build_features(INFO))
+    assert s["risk_score"] <= 3.9 and s["priority"] == "P4"
+
+
+def test_note_roundtrip():
+    x = feat.build_features(OPENVAS_REDIS)
+    s = scoring.score_finding(x)
+    rem = {"text": "1. Set requirepass\n2. Bind 127.0.0.1", "source": "ollama:mistral", "seconds": 12.3, "fallback": False}
+    entry = notes.build_note(OPENVAS_REDIS, s, rem)
+    parsed = notes.parse_note(entry)
+    assert parsed["risk_score"] == 7.6 and parsed["priority"] == "P2"
+    assert parsed["remediation"].startswith("1. Set requirepass")
+    latest = notes.latest_ai_note([{"id": 1, "entry": "human note", "date": "2026-11-29T10:00"},
+                                   {"id": 2, "entry": entry, "date": "2026-11-29T11:00"}])
+    assert latest["note_id"] == 2
+
+
+def test_llm_fallback_template(monkeypatch):
+    monkeypatch.setattr(llm.config, "OLLAMA_URL", "http://127.0.0.1:9")  # nothing listens there
+    x = feat.build_features(OPENVAS_REDIS)
+    out = llm.generate_remediation(OPENVAS_REDIS, x, scoring.score_finding(x))
+    assert out["fallback"] is True and "requirepass" in out["text"]
+
+
+def test_prompt_contains_context():
+    x = feat.build_features(NMAP_CVE)
+    p = llm.build_prompt(NMAP_CVE, x, scoring.score_finding(x))
+    assert "CVE-2021-21309" in p and "6379" in p and "Risk score" in p
+
+
+def test_api_analyze_writes_note(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    written = []
+    monkeypatch.setattr(main.dojo, "finding", lambda fid: OPENVAS_REDIS)
+    monkeypatch.setattr(main.dojo, "product_criticality", lambda f: None)
+    monkeypatch.setattr(main.dojo, "notes", lambda fid: [])
+    monkeypatch.setattr(main.dojo, "add_note", lambda fid, entry: written.append(entry) or {"id": 99})
+    monkeypatch.setattr(main.llm, "generate_remediation",
+                        lambda f, x, s: {"text": "patch", "source": "ollama:mistral", "seconds": 1.0, "fallback": False})
+    client = TestClient(main.app)
+    r = client.post("/findings/186/analyze")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["note_id"] == 99 and body["priority"] == "P2" and body["llm"]["source"] == "ollama:mistral"
+    assert "[VOC-AI]" in written[0]
+    # second call is skipped because a note already exists
+    monkeypatch.setattr(main.dojo, "notes", lambda fid: [{"id": 99, "entry": written[0], "date": "x"}])
+    assert client.post("/findings/186/analyze").json()["status"].startswith("skipped")
+
+
+def test_api_key(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+    monkeypatch.setattr(main.config, "API_KEY", "s3cret")
+    monkeypatch.setattr(main.dojo, "finding", lambda fid: OPENVAS_REDIS)
+    monkeypatch.setattr(main.dojo, "product_criticality", lambda f: None)
+    client = TestClient(main.app)
+    assert client.get("/findings/186/score").status_code == 401
+    assert client.get("/findings/186/score", headers={"X-API-Key": "s3cret"}).status_code == 200
+
+
+def test_train_model(tmp_path):
+    import csv, random
+    from tools import train_model
+    random.seed(1)
+    path = tmp_path / "d.csv"
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["cvss", "exploitability", "asset_criticality", "exposure",
+                                           "severity_num", "rules_priority", "manual_priority"])
+        w.writeheader()
+        for _ in range(60):
+            x = {"cvss": round(random.uniform(0, 10), 1), "exploitability": random.choice([2, 4, 8.5, 9, 10]),
+                 "asset_criticality": random.choice([3, 5, 8]), "exposure": random.choice([3, 6, 9])}
+            x["severity_num"] = 4 if x["cvss"] >= 9 else 3 if x["cvss"] >= 7 else 2 if x["cvss"] >= 4 else 1
+            p = scoring.priority_from_score(scoring.rules_score(x))
+            w.writerow({**x, "rules_priority": p, "manual_priority": p})
+    model_path = str(tmp_path / "m.joblib")
+    train_model.main(str(path), model_path)
+    report = json.load(open(model_path.replace(".joblib", "_report.json")))
+    assert report["rules_accuracy"] == 1.0 and 0 <= report["rf_accuracy"] <= 1

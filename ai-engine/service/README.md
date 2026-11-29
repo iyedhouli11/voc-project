@@ -1,0 +1,30 @@
+# VOC AI engine (layer 3)
+
+FastAPI service that enriches DefectDojo findings. DefectDojo remains the only store of findings:
+the engine reads findings through the API and writes its analysis back as a **finding note** tagged `[VOC-AI]`.
+
+## Pipeline per finding
+1. Features: CVSS (DefectDojo CVSS field, OpenVAS `Severity`, or severity label), exploitability
+   (CISA KEV, public exploit references, unauthenticated access, EPSS, CVE), asset criticality
+   (`data/asset_criticality.json` or DefectDojo product `business_criticality`), network exposure (port).
+2. Score (0-10) = 0.40 CVSS + 0.25 exploitability + 0.20 asset criticality + 0.15 exposure;
+   priority P1 >= 8.5, P2 >= 7, P3 >= 4, P4 otherwise. Informational findings are capped at 3.9.
+3. Optional Random Forest (`tools/train_model.py`) trained on manually labelled findings; used only if
+   it is at least as accurate as the rules. Otherwise the rules stay active (CDC section 6).
+4. If score >= `LLM_MIN_SCORE` (7.0): remediation by the local LLM (Ollama, default `mistral`).
+   If Ollama is down, a static template is used and the note says so.
+5. Note written to DefectDojo with a machine-readable `VOC-AI-DATA:` line for the dashboard.
+
+## Endpoints (docs: http://127.0.0.1:8000/docs)
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | /health | DefectDojo, Ollama and model status |
+| GET | /findings/{id}/score | Score only, no write (KPI < 2 s) |
+| POST | /findings/{id}/analyze?force=false&llm=true | Score + LLM + note |
+| GET | /findings/{id}/ai | Latest AI note, parsed |
+| POST | /analyze/batch | All active findings (filters: test_id, severities, limit) |
+
+If `VOC_AI_API_KEY` is set, every call except /health needs the header `X-API-Key`.
+
+## Tests
+`python -m pytest -q` (no network needed).
