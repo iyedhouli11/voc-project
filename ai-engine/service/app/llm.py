@@ -73,7 +73,8 @@ def _ollama(model: str, prompt: str, timeout: float) -> str:
         f"{config.OLLAMA_URL}/api/generate",
         json={"model": model, "prompt": prompt, "stream": False, "keep_alive": config.OLLAMA_KEEP_ALIVE,
               "options": {"temperature": 0.2, "num_predict": config.OLLAMA_NUM_PREDICT,
-                          "num_ctx": config.OLLAMA_NUM_CTX}},
+                          "num_ctx": config.OLLAMA_NUM_CTX,
+                          **({"num_thread": config.OLLAMA_NUM_THREAD} if config.OLLAMA_NUM_THREAD else {})}},
         timeout=timeout,
     )
     r.raise_for_status()

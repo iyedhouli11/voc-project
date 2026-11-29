@@ -29,6 +29,7 @@ services:
       OLLAMA_MODEL: ${OLLAMA_MODEL:-phi3:mini}       # CDC section 6: light model on CPU-only hardware
       OLLAMA_FALLBACK_MODEL: ${OLLAMA_FALLBACK_MODEL:-none}  # set to mistral on a GPU host
       LLM_MIN_SCORE: "7.0"
+      OLLAMA_NUM_THREAD: ${OLLAMA_NUM_THREAD:-0}
       MODEL_PATH: /data/risk_model.joblib
       ASSET_CRITICALITY_FILE: /data/asset_criticality.json
     volumes:
