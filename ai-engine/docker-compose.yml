@@ -13,7 +13,10 @@ services:
     restart: unless-stopped
 
   ai-engine:
-    build: ./service
+    build:
+      context: ./service
+      network: host              # build-time DNS fix (pip could not resolve pypi.org on Kali)
+    image: ai-engine-ai-engine
     container_name: voc-ai-engine
     env_file: ../.env            # DOJO_API_TOKEN, VOC_AI_API_KEY (never committed)
     environment:
