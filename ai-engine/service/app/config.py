@@ -14,7 +14,7 @@ DOJO_API_TOKEN = os.getenv("DOJO_API_TOKEN") or os.getenv("DOJO_API_KEY") or os.
 DOJO_TIMEOUT = _float("DOJO_TIMEOUT", 20)
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://ollama:11434").rstrip("/")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "mistral")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "phi3:mini")
 OLLAMA_TIMEOUT = _float("OLLAMA_TIMEOUT", 90)
 # Short answers keep CPU-only generation near the CDC target (<30 s per critical finding).
 OLLAMA_NUM_PREDICT = int(os.getenv("OLLAMA_NUM_PREDICT", "200"))

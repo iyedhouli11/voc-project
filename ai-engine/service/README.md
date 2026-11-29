@@ -11,7 +11,7 @@ the engine reads findings through the API and writes its analysis back as a **fi
    priority P1 >= 8.5, P2 >= 7, P3 >= 4, P4 otherwise. Informational findings are capped at 3.9.
 3. Optional Random Forest (`tools/train_model.py`) trained on manually labelled findings; used only if
    it is at least as accurate as the rules. Otherwise the rules stay active (CDC section 6).
-4. If score >= `LLM_MIN_SCORE` (7.0): remediation by the local LLM (Ollama, default `mistral`).
+4. If score >= `LLM_MIN_SCORE` (7.0): remediation by the local LLM (Ollama, default `phi3:mini`; `mistral` optional via `OLLAMA_MODEL`, needs a GPU to stay under 30 s — measured 4.2 tokens/s on the CPU-only lab VM).
    If Ollama is down, a static template is used and the note says so.
 5. Note written to DefectDojo with a machine-readable `VOC-AI-DATA:` line for the dashboard.
 

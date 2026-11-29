@@ -1,7 +1,7 @@
 # VOC layer 3 - AI engine (FastAPI) + local LLM (Ollama). No cloud API is used.
 # Build:  docker build --network=host -t ai-engine-ai-engine ./service   (host network: pip DNS fix on Kali)
 # Start:  cd ~/voc-project/ai-engine && docker compose up -d
-# Model:  docker exec voc-ollama ollama pull mistral
+# Model:  docker exec voc-ollama ollama pull phi3:mini   (optional: mistral, needs a GPU for <30 s)
 services:
   ollama:
     image: ollama/ollama:latest
@@ -26,8 +26,8 @@ services:
     environment:
       DOJO_URL: http://nginx:8080
       OLLAMA_URL: http://ollama:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral}
-      OLLAMA_FALLBACK_MODEL: ${OLLAMA_FALLBACK_MODEL:-phi3:mini}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-phi3:mini}       # CDC section 6: light model on CPU-only hardware
+      OLLAMA_FALLBACK_MODEL: ${OLLAMA_FALLBACK_MODEL:-none}  # set to mistral on a GPU host
       LLM_MIN_SCORE: "7.0"
       MODEL_PATH: /data/risk_model.joblib
       ASSET_CRITICALITY_FILE: /data/asset_criticality.json
