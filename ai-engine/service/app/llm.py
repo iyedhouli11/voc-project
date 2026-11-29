@@ -11,10 +11,9 @@ from . import config
 # The fixed instructions come first so Ollama's prompt cache can reuse them across findings.
 # Grounded prompt: the model rewrites a validated reference fix for this finding instead of
 # inventing versions or commands (a small CPU model hallucinated "Redis 4.0.15" without it).
-PROMPT = """Bank SOC analyst. Write exactly 3 short lines, max 55 words total:
-Risk: why this finding is dangerous here (1 sentence).
-Fix: the reference fix below, adapted to this host (1-2 sentences). Do not invent versions or commands.
-Verify: how to confirm it is fixed (1 sentence).
+PROMPT = """Bank SOC analyst. Write exactly 2 short lines, max 45 words total:
+Risk: why this finding is dangerous on this host (1 sentence).
+Fix: the reference fix below, adapted to this host (1 sentence). Do not invent versions or commands.
 
 Reference fix: {reference}
 Finding: {title} | {severity}, CVSS {cvss}, {priority} | CVE: {cves} | host {host} port {port}
@@ -65,8 +64,8 @@ def template_remediation(finding: dict) -> str:
 
 
 def complete_sections(text: str, finding: dict, truncated: bool = False) -> tuple[str, bool]:
-    """Make sure the plan always has Risk / Fix / Verify. A missing or cut section (token cap)
-    is filled from the validated template. Returns (text, completed_from_template)."""
+    """Make sure the plan always has Risk / Fix / Verify. The model writes Risk and Fix; a missing
+    or cut one (token cap) is filled from the validated template. Verify is always the validated check. Returns (text, completed_from_template)."""
     sections, current = {}, None
     for line in text.splitlines():
         m = re.match(r"\s*\**\s*(Risk|Fix|Verify|Workaround)\s*\**\s*:\s*\**\s*(.*)", line, re.IGNORECASE)
@@ -91,8 +90,8 @@ def complete_sections(text: str, finding: dict, truncated: bool = False) -> tupl
         sections["Risk"], completed = f"{finding.get('title') or 'This finding'} is reachable on the network.", True
     if not usable(sections.get("Fix"), "Fix"):
         sections["Fix"], completed = template_remediation(finding), True
-    if not usable(sections.get("Verify"), "Verify"):
-        sections["Verify"], completed = VERIFY_DEFAULT, True
+    # Verify is not asked from the model (saves ~25 output tokens on CPU): always the validated check
+    sections["Verify"] = VERIFY_DEFAULT
     return f"Risk: {sections['Risk']}\nFix: {sections['Fix']}\nVerify: {sections['Verify']}", completed
 
 

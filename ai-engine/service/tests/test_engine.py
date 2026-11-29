@@ -220,4 +220,4 @@ def test_complete_llm_plan_is_kept():
             "**Fix:** Set requirepass and bind Redis to the internal interface only.\n"
             "**Verify:** redis-cli -h host ping must return NOAUTH.")
     text, completed = llm.complete_sections(full, OPENVAS_REDIS)
-    assert completed is False and "NOAUTH" in text and "bind Redis" in text
+    assert completed is False and "bind Redis" in text and "Verify: Re-scan" in text
