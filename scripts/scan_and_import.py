@@ -40,6 +40,10 @@ root = tree.getroot()
 findings = []
 
 for host in root.findall("host"):
+    addr_el = host.find("address[@addrtype='ipv4']")
+    if addr_el is None:
+        addr_el = host.find("address")
+    host_addr = addr_el.get("addr") if addr_el is not None else target
     for port in host.findall(".//port"):
         portid = port.get("portid")
         service = port.find("service")
@@ -75,7 +79,9 @@ for host in root.findall("host"):
                     cve = vuln_id if vuln_id.startswith("CVE-") else None
                     findings.append({
                         "title": f"{service_name} {service_version} - {vuln_id} (port {portid})",
-                        "description": f"Detected via Nmap+vulners on port {portid}. Service: {service_name} {service_version}. Reference: {url}",
+                        # **Host** / **Port** / CVSS lines are read by the VOC AI engine (asset, exposure, CVSS factors)
+                        "description": (f"**Host**: {host_addr}\n**Port**: {portid}/tcp\nCVSS: {score}\n"
+                                        f"Detected via Nmap+vulners on port {portid}. Service: {service_name} {service_version}. Reference: {url}"),
                         "severity": severity,
                         "cve": cve,
                         "cwe": None,
