@@ -82,6 +82,11 @@ def _ollama(model: str, prompt: str, timeout: float) -> str:
     text = (data.get("response") or "").strip()
     if not text:
         raise ValueError("empty LLM response")
+    if data.get("eval_count") and data["eval_count"] >= config.OLLAMA_NUM_PREDICT:
+        # hit the token cap: drop the unfinished last line instead of showing a cut sentence
+        cut = max(text.rfind("\n"), text.rfind(". "))
+        if cut > len(text) // 2:
+            text = text[: cut + 1].rstrip()
     _ollama.last_stats = {  # Ollama's own timing breakdown, for the KPI report
         "prompt_tokens": data.get("prompt_eval_count"), "output_tokens": data.get("eval_count"),
         "prompt_seconds": round((data.get("prompt_eval_duration") or 0) / 1e9, 2),
