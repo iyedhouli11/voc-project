@@ -7,7 +7,7 @@ import requests
 from . import config
 
 PROMPT = """You are a vulnerability management analyst in a bank's security operations team.
-Write a remediation plan for ONE vulnerability. Be concrete and short: at most 120 words in total.
+Write a remediation plan for ONE vulnerability. Be concrete and short: at most 100 words in total.
 Use exactly these sections:
 Summary: one sentence on the risk.
 Remediation: numbered steps (configuration changes, patch/upgrade version, commands).
@@ -39,7 +39,7 @@ DEFAULT_TEMPLATE = ("Apply the vendor patch or upgrade the affected component, r
 
 def build_prompt(finding: dict, features: dict, score: dict) -> str:
     details = (finding.get("description") or "")
-    details = details.split("================ AI SECURITY ANALYSIS")[0].strip()[:700]  # shorter prompt = faster CPU prompt evaluation
+    details = details.split("================ AI SECURITY ANALYSIS")[0].strip()[:500]  # shorter prompt = faster CPU prompt evaluation
     return PROMPT.format(
         title=finding.get("title", ""),
         severity=finding.get("severity", ""),
@@ -80,10 +80,20 @@ def _ollama(model: str, prompt: str, timeout: float) -> str:
         timeout=timeout,
     )
     r.raise_for_status()
-    text = (r.json().get("response") or "").strip()
+    data = r.json()
+    text = (data.get("response") or "").strip()
     if not text:
         raise ValueError("empty LLM response")
+    _ollama.last_stats = {  # Ollama's own timing breakdown, for the KPI report
+        "prompt_tokens": data.get("prompt_eval_count"), "output_tokens": data.get("eval_count"),
+        "prompt_seconds": round((data.get("prompt_eval_duration") or 0) / 1e9, 2),
+        "generation_seconds": round((data.get("eval_duration") or 0) / 1e9, 2),
+        "load_seconds": round((data.get("load_duration") or 0) / 1e9, 2),
+    }
     return text
+
+
+_ollama.last_stats = {}
 
 
 def warmup(model: str | None = None) -> dict:
@@ -110,6 +120,7 @@ def generate_remediation(finding: dict, features: dict, score: dict) -> dict:
         try:
             text = _ollama(model, prompt, config.OLLAMA_TIMEOUT)
             return {"text": text, "source": f"ollama:{model}", "seconds": round(time.perf_counter() - started, 2),
+                    "stats": getattr(_ollama, "last_stats", {}),
                     "fallback": i > 0, **({"error": "; ".join(errors)} if errors else {})}
         except (requests.RequestException, ValueError) as exc:
             errors.append(f"{model}: {str(exc)[:150]}")
