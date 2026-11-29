@@ -1,5 +1,6 @@
 # VOC layer 3 - AI engine (FastAPI) + local LLM (Ollama). No cloud API is used.
-# Start:  cd ~/voc-project/ai-engine && docker compose up -d --build
+# Build:  docker build --network=host -t ai-engine-ai-engine ./service   (host network: pip DNS fix on Kali)
+# Start:  cd ~/voc-project/ai-engine && docker compose up -d
 # Model:  docker exec voc-ollama ollama pull mistral
 services:
   ollama:
@@ -15,7 +16,6 @@ services:
   ai-engine:
     build:
       context: ./service
-      network: host              # build-time DNS fix (pip could not resolve pypi.org on Kali)
     image: ai-engine-ai-engine
     container_name: voc-ai-engine
     env_file: ../.env            # DOJO_API_TOKEN, VOC_AI_API_KEY (never committed)
