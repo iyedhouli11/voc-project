@@ -160,3 +160,18 @@ def test_llm_uses_fallback_model(monkeypatch):
     x = feat.build_features(OPENVAS_REDIS)
     out = llm.generate_remediation(OPENVAS_REDIS, x, scoring.score_finding(x))
     assert calls == ["mistral", "phi3:mini"] and out["source"] == "ollama:phi3:mini" and out["fallback"] is True
+
+
+def test_label_sheet_roundtrip(tmp_path):
+    from tools import label_sheet
+    ds = tmp_path / "dataset.csv"
+    ds.write_text("finding_id,title,severity,host,port,cves,cvss,rules_score,manual_priority\n"
+                  "1,Redis,High,h,6379,,7.5,7.6,\n2,ICMP,Info,h,,,0,2.8,\n", encoding="utf-8")
+    sheet = tmp_path / "sheet.csv"
+    label_sheet.make(str(ds), str(sheet))
+    text = sheet.read_text(encoding="utf-8")
+    assert "rules_score" not in text and "cvss" not in text
+    sheet.write_text(text.replace("Redis,High,h,6379,,", "Redis,High,h,6379,,p2").replace(",h,,,\n", ",h,,,P4\n"), encoding="utf-8")
+    out = tmp_path / "out.csv"
+    label_sheet.merge(str(ds), str(sheet), str(out))
+    assert "P2" in out.read_text() and "P4" in out.read_text() and "7.6" in out.read_text()
