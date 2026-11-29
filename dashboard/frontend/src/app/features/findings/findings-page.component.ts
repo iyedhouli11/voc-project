@@ -176,57 +176,57 @@ interface FindingsListResponse {
   styles: [
     `
       .page-header { margin-bottom: 1rem; }
-      .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; color: #93a3bd; font-size: 0.72rem; }
+      .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-size: 0.72rem; }
       h2 { margin: 0.2rem 0 0; }
 
       .summary-grid {
         display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.75rem; margin-bottom: 1rem;
       }
       .summary-box {
-        background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 14px; padding: 0.8rem 0.9rem; display:flex; flex-direction:column; gap:0.3rem;
+        background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 0.8rem 0.9rem; display:flex; flex-direction:column; gap:0.3rem;
       }
-      .summary-box span { color:#93a3bd; font-size:0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+      .summary-box span { color:var(--text-muted); font-size:0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
       .summary-box strong { font-size:1.35rem; }
-      .summary-box.critical { border-color: rgba(248, 113, 113, 0.25); }
-      .summary-box.high { border-color: rgba(251, 146, 60, 0.25); }
-      .summary-box.medium { border-color: rgba(250, 204, 21, 0.25); }
-      .summary-box.low { border-color: rgba(96, 165, 250, 0.25); }
-      .summary-box.info { border-color: rgba(203, 213, 225, 0.25); }
+      .summary-box.critical { border-color: rgba(180,35,24,0.14); }
+      .summary-box.high { border-color: rgba(196,50,10,0.14); }
+      .summary-box.medium { border-color: rgba(181,113,0,0.14); }
+      .summary-box.low { border-color: rgba(0,82,155,0.14); }
+      .summary-box.info { border-color: var(--border); }
 
       .toolbar {
-        display:flex; flex-wrap:wrap; gap:0.75rem; align-items:flex-end; margin-bottom:1rem; padding:0.9rem; border:1px solid rgba(148,163,184,0.18); border-radius:14px; background: rgba(15,23,42,0.66);
+        display:flex; flex-wrap:wrap; gap:0.75rem; align-items:flex-end; margin-bottom:1rem; padding:0.9rem; border:1px solid var(--border); border-radius:14px; background: var(--surface);
       }
       .search-field { display:flex; flex-direction:column; gap:0.35rem; min-width: 260px; flex:1 1 240px; }
-      .search-field span { font-size:0.72rem; color:#93a3bd; text-transform: uppercase; letter-spacing:0.08em; }
+      .search-field span { font-size:0.72rem; color:var(--text-muted); text-transform: uppercase; letter-spacing:0.08em; }
       input, select, button {
-        background: rgba(15, 23, 42, 0.85); color: #e2e8f0; border: 1px solid rgba(148,163,184,0.2); border-radius: 10px; padding: 0.7rem 0.8rem; font: inherit;
+        background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 0.8rem; font: inherit;
       }
-      input::placeholder { color:#94a3b8; }
+      input::placeholder { color:var(--text-muted); }
       button { cursor:pointer; }
-      .action-button { background: rgba(37, 99, 235, 0.18); border-color: rgba(96,165,250,0.25); }
-      .secondary-button { background: rgba(15, 23, 42, 0.7); }
+      .action-button { background: rgba(0,82,155,0.14); border-color: rgba(0,82,155,0.14); }
+      .secondary-button { background: var(--surface); }
 
-      .panel, .table-wrapper { background: rgba(15, 23, 42, 0.72); border:1px solid rgba(148,163,184,0.18); border-radius:16px; }
-      .loading-box, .empty-state, .error-box { padding:1rem; color:#cbd5e1; }
+      .panel, .table-wrapper { background: var(--surface); border:1px solid var(--border); border-radius:16px; }
+      .loading-box, .empty-state, .error-box { padding:1rem; color:var(--text-2); }
       .error-box { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
       .table-wrapper { overflow:auto; }
       table { width:100%; border-collapse:collapse; min-width: 1200px; }
-      th, td { padding:0.8rem 0.9rem; border-bottom:1px solid rgba(148,163,184,0.12); text-align:left; }
-      th { color:#93a3bd; background: rgba(2,6,23,0.5); text-transform: uppercase; letter-spacing:0.08em; font-size:0.7rem; }
+      th, td { padding:0.8rem 0.9rem; border-bottom:1px solid var(--border); text-align:left; }
+      th { color:var(--text-muted); background: var(--surface-alt); text-transform: uppercase; letter-spacing:0.08em; font-size:0.7rem; }
       tbody tr.clickable-row { cursor:pointer; transition: background 0.15s ease; }
-      tbody tr.clickable-row:hover { background: rgba(30,41,59,0.8); }
-      tbody tr.clickable-row:focus-visible { outline:1px solid #60a5fa; }
+      tbody tr.clickable-row:hover { background: var(--hover); }
+      tbody tr.clickable-row:focus-visible { outline:1px solid var(--accent); }
       .title-cell { max-width: 320px; }
       .title-text { font-weight:600; }
-      small { color:#93a3bd; }
+      small { color:var(--text-muted); }
       .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
       .badge, .risk-pill { display:inline-flex; align-items:center; border-radius:999px; padding:0.3rem 0.6rem; font-size:0.72rem; font-weight:700; }
-      .badge.critical, .risk-pill.critical { background: rgba(248, 113, 113, 0.12); color:#fca5a5; }
-      .badge.high, .risk-pill.high { background: rgba(251, 146, 60, 0.12); color:#fdba74; }
-      .badge.medium, .risk-pill.medium { background: rgba(250, 204, 21, 0.12); color:#fde68a; }
-      .badge.low, .risk-pill.low { background: rgba(96, 165, 250, 0.12); color:#93c5fd; }
-      .badge.info, .risk-pill.info { background: rgba(203, 213, 225, 0.12); color:#e2e8f0; }
-      .pagination { display:flex; align-items:center; justify-content:flex-end; gap:0.75rem; margin-top:1rem; color:#cbd5e1; }
+      .badge.critical, .risk-pill.critical { background: rgba(180,35,24,0.12); color:var(--sev-critical); }
+      .badge.high, .risk-pill.high { background: rgba(196,50,10,0.12); color:var(--sev-high); }
+      .badge.medium, .risk-pill.medium { background: rgba(181,113,0,0.12); color:var(--sev-medium); }
+      .badge.low, .risk-pill.low { background: rgba(0,82,155,0.12); color:var(--primary); }
+      .badge.info, .risk-pill.info { background: var(--border); color:var(--text); }
+      .pagination { display:flex; align-items:center; justify-content:flex-end; gap:0.75rem; margin-top:1rem; color:var(--text-2); }
       .pagination button { padding: 0.55rem 0.8rem; }
       .pagination button:disabled { opacity:0.45; cursor:not-allowed; }
       .pagination label { display: inline-flex; align-items:center; gap:0.4rem; }

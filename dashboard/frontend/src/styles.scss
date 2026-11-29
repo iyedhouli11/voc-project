@@ -1,45 +1,75 @@
+/* VOC theme - STB Bank inspired (light corporate).
+   All colours live here as CSS variables: replace the --primary* values with the official
+   hex codes from the STB brand guide (charte graphique) and every page follows. */
 :root {
-  color-scheme: dark;
-  font-family: "Inter", "Segoe UI", sans-serif;
-  background: #020817;
-  color: #e2e8f0;
+  color-scheme: light;
+
+  --primary: #00529b;        /* institutional blue (placeholder, to confirm with the STB brand guide) */
+  --primary-dark: #002b5c;   /* navy: sidebar and headings */
+  --accent: #0098d8;         /* light blue accent */
+  --ai: #6941c6;             /* AI-generated content */
+
+  --bg: #f3f6fa;
+  --surface: #ffffff;
+  --surface-alt: #f7f9fc;
+  --hover: #eaf1fa;
+  --border: #dbe3ee;
+
+  --text: #14213d;
+  --text-2: #3b4a63;
+  --text-muted: #6b7a90;
+
+  --sev-critical: #b42318;
+  --sev-high: #c4320a;
+  --sev-medium: #b57100;
+  --sev-low: #00529b;
+  --ok: #067647;
+
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  background: var(--bg);
+  color: var(--text);
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 html, body {
   margin: 0;
   min-height: 100%;
-  background: #020817;
-  color: #e2e8f0;
+  background: var(--bg);
+  color: var(--text);
 }
 
-body {
-  min-height: 100vh;
-  background:
-    radial-gradient(circle at top, rgba(30, 64, 175, 0.22), transparent 35%),
-    #020817;
-}
+body { min-height: 100vh; }
 
-h1, h2, h3, p {
-  margin-top: 0;
-}
+h1, h2, h3, p { margin-top: 0; }
+h1, h2, h3 { color: var(--primary-dark); font-weight: 650; }
 
-button, input, textarea, select {
-  font: inherit;
-}
+a { color: var(--primary); }
 
-::-webkit-scrollbar {
-  width: 10px;
-}
+button, input, textarea, select { font: inherit; }
 
-::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.8);
+input, select, textarea {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
 }
+input:focus, select:focus, textarea:focus { outline: 2px solid rgba(0, 82, 155, 0.25); border-color: var(--primary) !important; }
 
-::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.35);
-  border-radius: 999px;
+button[type="submit"], .primary-button {
+  background: var(--primary) !important;
+  color: #fff !important;
+  border: 1px solid var(--primary) !important;
 }
+button[type="submit"]:disabled { opacity: 0.55; }
+
+/* Cards and tables share the same look on every page */
+.table-wrapper, .card, .panel { box-shadow: var(--shadow); }
+table th { color: var(--text-muted); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--surface-alt); }
+::-webkit-scrollbar-thumb { background: #c3cedd; border-radius: 999px; }

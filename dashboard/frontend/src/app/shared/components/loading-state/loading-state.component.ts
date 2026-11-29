@@ -18,10 +18,10 @@ import { Component, Input } from '@angular/core';
         place-items: center;
         min-height: 220px;
         text-align: center;
-        border: 1px solid rgba(148, 163, 184, 0.18);
+        border: 1px solid var(--border);
         border-radius: 16px;
-        background: rgba(15, 23, 42, 0.75);
-        color: #dfe7f3;
+        background: var(--surface);
+        color: var(--text);
         padding: 2rem;
       }
 
@@ -29,8 +29,8 @@ import { Component, Input } from '@angular/core';
         width: 34px;
         height: 34px;
         border-radius: 50%;
-        border: 2px solid rgba(96, 165, 250, 0.25);
-        border-top-color: #60a5fa;
+        border: 2px solid rgba(0,82,155,0.14);
+        border-top-color: var(--accent);
         animation: spin 0.8s linear infinite;
         margin-bottom: 1rem;
       }

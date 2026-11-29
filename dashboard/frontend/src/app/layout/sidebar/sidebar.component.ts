@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, Input } from '@angular/core';
+
+import { SystemHealth } from '../../core/models/system-health.model';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 @Component({
@@ -11,28 +13,33 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
       <div class="brand-block">
         <div class="brand-mark">VOC</div>
         <div>
-          <div class="brand-name">Security Ops</div>
-          <div class="brand-subtitle">Vulnerability Command</div>
+          <div class="brand-name">Vulnerability Operations</div>
+          <div class="brand-subtitle">Centre de pilotage des vulnérabilités</div>
         </div>
       </div>
 
       <nav class="nav-section">
+        <div class="nav-group">Pilotage</div>
         <a routerLink="/overview" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Overview</a>
         <a routerLink="/findings" routerLinkActive="active">Findings</a>
-        <a routerLink="/scans" routerLinkActive="active">Scans</a>
-        <a routerLink="/ai-analysis" routerLinkActive="active">AI Security</a>
         <a routerLink="/assets" routerLinkActive="active">Assets</a>
+        <a routerLink="/ai-analysis" routerLinkActive="active">AI Security</a>
+        <div class="nav-group">Opérations</div>
+        <a routerLink="/scans" routerLinkActive="active">Scans</a>
         <a routerLink="/analytics" routerLinkActive="active">Analytics</a>
         <a routerLink="/reports" routerLinkActive="active">Reports</a>
         <a routerLink="/settings" routerLinkActive="active">Settings</a>
       </nav>
 
       <div class="system-status-panel">
-        <div class="section-label">System Health</div>
-        <div class="status-item"><span class="dot online"></span>DefectDojo</div>
-        <div class="status-item"><span class="dot unknown"></span>OpenVAS</div>
-        <div class="status-item"><span class="dot online"></span>AI Engine</div>
-        <div class="status-item"><span class="dot online"></span>Database</div>
+        <div class="section-label">System health</div>
+        <ng-container *ngIf="health; else healthLoading">
+          <div class="status-item" *ngFor="let item of healthItems()" [title]="item.message || ''">
+            <span class="dot" [ngClass]="item.status"></span>{{ item.label }}
+            <span class="status-text">{{ item.status }}</span>
+          </div>
+        </ng-container>
+        <ng-template #healthLoading><div class="status-item muted">Checking services...</div></ng-template>
       </div>
     </aside>
   `,
@@ -42,95 +49,80 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         display: flex;
         flex-direction: column;
         height: 100%;
-        width: 260px;
-        background: rgba(15, 23, 42, 0.88);
-        border-right: 1px solid rgba(148, 163, 184, 0.18);
-        padding: 1.15rem 0.8rem;
+        min-height: 100vh;
+        width: 250px;
+        background: var(--primary-dark);
+        color: #fff;
+        padding: 1rem 0.75rem;
+        position: sticky;
+        top: 0;
       }
-
       .brand-block {
         display: flex;
         align-items: center;
-        gap: 0.9rem;
-        padding: 0.7rem 0.7rem 1.1rem;
-        border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+        gap: 0.8rem;
+        padding: 0.5rem 0.5rem 1.1rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.14);
       }
-
       .brand-mark {
-        width: 42px;
-        height: 42px;
-        display: grid;
-        place-items: center;
-        border-radius: 12px;
-        background: linear-gradient(135deg, #0f172a, #1e3a8a);
-        border: 1px solid rgba(96, 165, 250, 0.4);
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        color: #dbeafe;
+        width: 44px; height: 44px;
+        display: grid; place-items: center;
+        border-radius: 10px;
+        background: #fff;
+        color: var(--primary-dark);
+        font-weight: 800;
+        letter-spacing: 0.04em;
       }
-
-      .brand-name {
-        font-weight: 700;
+      .brand-name { font-weight: 700; font-size: 0.95rem; }
+      .brand-subtitle { font-size: 0.7rem; color: rgba(255, 255, 255, 0.7); }
+      .nav-section { display: grid; gap: 0.15rem; padding: 0.8rem 0.2rem; }
+      .nav-group {
+        margin: 0.8rem 0.6rem 0.3rem;
+        font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em;
+        color: rgba(255, 255, 255, 0.55);
       }
-
-      .brand-subtitle {
-        font-size: 0.72rem;
-        color: #93a3bd;
-      }
-
-      .nav-section {
-        display: grid;
-        gap: 0.35rem;
-        padding: 1rem 0.35rem;
-      }
-
       .nav-section a {
         text-decoration: none;
-        color: #dfe7f3;
-        padding: 0.75rem 0.8rem;
-        border-radius: 10px;
-        transition: background 0.2s ease;
-        border: 1px solid transparent;
+        color: rgba(255, 255, 255, 0.88);
+        padding: 0.6rem 0.75rem;
+        border-radius: 8px;
+        border-left: 3px solid transparent;
+        transition: background 0.15s ease;
       }
-
-      .nav-section a.active,
-      .nav-section a:hover {
-        background: rgba(30, 41, 59, 0.9);
-        border-color: rgba(96, 165, 250, 0.2);
+      .nav-section a:hover { background: rgba(255, 255, 255, 0.08); }
+      .nav-section a.active {
+        background: rgba(255, 255, 255, 0.14);
+        border-left-color: var(--accent);
+        color: #fff;
+        font-weight: 600;
       }
-
-      .system-status-panel {
-        margin-top: auto;
-        border-top: 1px solid rgba(148, 163, 184, 0.12);
-        padding-top: 1rem;
-      }
-
+      .system-status-panel { margin-top: auto; border-top: 1px solid rgba(255, 255, 255, 0.14); padding-top: 0.9rem; }
       .section-label {
-        color: #93a3bd;
-        text-transform: uppercase;
-        letter-spacing: 0.09em;
-        font-size: 0.7rem;
-        margin-bottom: 0.7rem;
+        color: rgba(255, 255, 255, 0.55);
+        text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.68rem;
+        margin: 0 0.4rem 0.5rem;
       }
-
-      .status-item {
-        display: flex;
-        align-items: center;
-        gap: 0.6rem;
-        color: #dfe7f3;
-        padding: 0.45rem 0.25rem;
-      }
-
-      .dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        display: inline-block;
-      }
-
-      .dot.online { background: #4ade80; }
-      .dot.unknown { background: #fbbf24; }
+      .status-item { display: flex; align-items: center; gap: 0.55rem; padding: 0.35rem 0.4rem; font-size: 0.86rem; }
+      .status-item.muted { color: rgba(255, 255, 255, 0.6); }
+      .status-text { margin-left: auto; font-size: 0.7rem; color: rgba(255, 255, 255, 0.6); text-transform: capitalize; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #98a2b3; }
+      .dot.online { background: #32d583; }
+      .dot.degraded { background: #fdb022; }
+      .dot.offline { background: #f97066; }
     `,
   ],
 })
-export class SidebarComponent {}
+export class SidebarComponent {
+  @Input() health: SystemHealth | null = null;
+
+  healthItems(): { label: string; status: string; message?: string }[] {
+    const h = this.health;
+    if (!h) return [];
+    return [
+      { label: 'DefectDojo', ...h.defectdojo },
+      { label: 'OpenVAS', ...h.openvas },
+      { label: 'AI Engine', ...h.aiEngine },
+      { label: 'Database', ...h.database },
+    ].map((item) => ({ label: item.label, status: item.status || 'unknown', message: item.message }));
+  }
+}

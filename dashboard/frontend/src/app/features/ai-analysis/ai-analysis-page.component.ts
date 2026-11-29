@@ -85,25 +85,25 @@ interface AiInsightRow {
   styles: [
     `
       .page-header { margin-bottom: 1rem; }
-      .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; color: #93a3bd; font-size: 0.72rem; }
+      .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-size: 0.72rem; }
       h2 { margin: 0.2rem 0 0; }
       .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
-      .stat-box { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 14px; padding: 0.8rem 0.9rem; display:flex; flex-direction:column; gap:0.3rem; }
-      .stat-box span { color:#93a3bd; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.7rem; }
+      .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 0.8rem 0.9rem; display:flex; flex-direction:column; gap:0.3rem; }
+      .stat-box span { color:var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.7rem; }
       .stat-box strong { font-size:1.35rem; }
-      .table-wrapper { background: rgba(15,23,42,0.72); border:1px solid rgba(148,163,184,0.18); border-radius:16px; overflow:auto; }
+      .table-wrapper { background: var(--surface); border:1px solid var(--border); border-radius:16px; overflow:auto; }
       table { width:100%; min-width: 1100px; border-collapse:collapse; }
-      th, td { padding:0.8rem 0.9rem; border-bottom:1px solid rgba(148,163,184,0.12); text-align:left; }
-      th { color:#93a3bd; background: rgba(2,6,23,0.5); text-transform: uppercase; letter-spacing:0.08em; font-size:0.7rem; }
+      th, td { padding:0.8rem 0.9rem; border-bottom:1px solid var(--border); text-align:left; }
+      th { color:var(--text-muted); background: var(--surface-alt); text-transform: uppercase; letter-spacing:0.08em; font-size:0.7rem; }
       tbody tr.clickable-row { cursor:pointer; }
-      tbody tr.clickable-row:hover { background: rgba(30,41,59,0.8); }
+      tbody tr.clickable-row:hover { background: var(--hover); }
       .badge { display:inline-flex; align-items:center; border-radius:999px; padding:0.3rem 0.6rem; font-size:0.72rem; font-weight:700; }
-      .badge.critical { background: rgba(248,113,113,0.12); color:#fca5a5; }
-      .badge.high { background: rgba(251,146,60,0.12); color:#fdba74; }
-      .badge.medium { background: rgba(250,204,21,0.12); color:#fde68a; }
-      .badge.low { background: rgba(96,165,250,0.12); color:#93c5fd; }
-      .badge.info { background: rgba(203,213,225,0.12); color:#e2e8f0; }
-      .empty-state { padding:1rem; border-radius:12px; border:1px dashed rgba(148,163,184,0.2); color:#cbd5e1; }
+      .badge.critical { background: rgba(180,35,24,0.12); color:var(--sev-critical); }
+      .badge.high { background: rgba(196,50,10,0.12); color:var(--sev-high); }
+      .badge.medium { background: rgba(181,113,0,0.12); color:var(--sev-medium); }
+      .badge.low { background: rgba(0,82,155,0.12); color:var(--primary); }
+      .badge.info { background: var(--border); color:var(--text); }
+      .empty-state { padding:1rem; border-radius:12px; border:1px dashed var(--border); color:var(--text-2); }
     `,
   ],
 })

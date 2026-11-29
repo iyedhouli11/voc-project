@@ -17,16 +17,9 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
   imports: [CommonModule, RouterLink, MetricCardComponent, LoadingStateComponent, DatePipe, SeverityBadgeComponent, HealthStatusComponent],
   template: `
     <ng-container *ngIf="overview$ | async as overview; else loadingTemplate">
-      <section class="page-header">
-        <div>
-          <p class="eyebrow">Security Overview</p>
-          <h2>Continuous vulnerability monitoring and AI-assisted risk prioritization.</h2>
-        </div>
-        <button type="button" class="refresh-button" (click)="refresh()">Refresh</button>
-      </section>
-
       <div class="subline">
-        <span>Last synchronized: {{ (lastSynchronized$ | async) | date:'medium' }}</span>
+        <span>Continuous vulnerability monitoring and AI-assisted risk prioritisation</span>
+        <span>Last synchronised: {{ (lastSynchronized$ | async) | date:'medium' }}</span>
       </div>
 
       <ng-container *ngIf="overview.kpis as k">
@@ -274,17 +267,17 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         border-radius: 14px;
         padding: 0.9rem 1.1rem;
         margin-bottom: 1rem;
-        border: 1px solid rgba(148, 163, 184, 0.2);
+        border: 1px solid var(--border);
       }
-      .alert-banner.critical { background: rgba(220, 38, 38, 0.16); border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }
-      .alert-banner.ok { background: rgba(21, 128, 61, 0.12); color: #bbf7d0; }
+      .alert-banner.critical { background: rgba(180,35,24,0.14); border-color: rgba(180,35,24,0.35); color: var(--sev-critical); }
+      .alert-banner.ok { background: rgba(6,118,71,0.12); color: var(--ok); }
       .alert-links { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-      .alert-links a { color: #fca5a5; }
-      .estimated { color: #93a3bd; font-size: 0.75rem; }
-      td.critical { color: #fca5a5; }
-      td.high { color: #fdba74; }
-      td.medium { color: #fde68a; }
-      td.low { color: #93c5fd; }
+      .alert-links a { color: var(--sev-critical); }
+      .estimated { color: var(--text-muted); font-size: 0.75rem; }
+      td.critical { color: var(--sev-critical); }
+      td.high { color: var(--sev-high); }
+      td.medium { color: var(--sev-medium); }
+      td.low { color: var(--primary); }
       .page-header {
         display: flex;
         justify-content: space-between;
@@ -293,7 +286,7 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         margin-bottom: 1rem;
       }
       .eyebrow {
-        color: #93a3bd;
+        color: var(--text-muted);
         text-transform: uppercase;
         letter-spacing: 0.08em;
         font-size: 0.7rem;
@@ -303,29 +296,32 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         font-size: clamp(1.5rem, 2vw, 2.2rem);
       }
       .subline {
-        color: #93a3bd;
-        margin-bottom: 1.5rem;
+        display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;
+        color: var(--text-muted);
+        font-size: 0.88rem;
+        margin-bottom: 1rem;
       }
       .refresh-button {
-        background: rgba(37, 99, 235, 0.12);
-        border: 1px solid rgba(96, 165, 250, 0.25);
+        background: rgba(0,82,155,0.12);
+        border: 1px solid rgba(0,82,155,0.14);
         border-radius: 10px;
-        color: #dbeafe;
+        color: var(--text);
         padding: 0.8rem 1rem;
         cursor: pointer;
       }
       .metrics-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-        gap: 1rem;
-        margin-bottom: 1.5rem;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 0.9rem;
+        margin-bottom: 1.25rem;
       }
       .panel {
-        background: rgba(15, 23, 42, 0.75);
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        border-radius: 18px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
         padding: 1rem 1.1rem;
         margin-bottom: 1rem;
+        box-shadow: var(--shadow);
       }
       .panel-header {
         display: flex;
@@ -337,29 +333,29 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         margin: 0;
       }
       .panel-header a {
-        color: #93c5fd;
+        color: var(--primary);
         text-decoration: none;
       }
       .status-pill {
         border-radius: 999px;
-        border: 1px solid rgba(148, 163, 184, 0.2);
+        border: 1px solid var(--border);
         padding: 0.3rem 0.7rem;
         font-size: 0.7rem;
         text-transform: uppercase;
         letter-spacing: 0.08em;
       }
-      .status-pill.online { background: rgba(21, 128, 61, 0.15); color: #86efac; }
-      .status-pill.degraded { background: rgba(234, 88, 12, 0.15); color: #fdba74; }
-      .status-pill.offline { background: rgba(220, 38, 38, 0.15); color: #fca5a5; }
-      .status-pill.unknown { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
+      .status-pill.online { background: rgba(6,118,71,0.14); color: var(--ok); }
+      .status-pill.degraded { background: rgba(196,50,10,0.14); color: var(--sev-high); }
+      .status-pill.offline { background: rgba(180,35,24,0.14); color: var(--sev-critical); }
+      .status-pill.unknown { background: var(--border); color: var(--text-2); }
       .command-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
         gap: 0.9rem;
       }
       .command-metric {
-        background: rgba(15, 23, 42, 0.6);
-        border: 1px solid rgba(148, 163, 184, 0.12);
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
         border-radius: 14px;
         padding: 0.95rem;
         display: flex;
@@ -367,7 +363,7 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         gap: 0.35rem;
       }
       .command-metric span {
-        color: #93a3bd;
+        color: var(--text-muted);
         font-size: 0.72rem;
         text-transform: uppercase;
         letter-spacing: 0.08em;
@@ -375,13 +371,13 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
       .command-metric strong {
         font-size: 1.3rem;
       }
-      .command-metric.accent strong { color: #f8fafc; }
-      .command-metric.critical strong { color: #fca5a5; }
-      .command-metric.high strong { color: #fdba74; }
-      .command-metric.medium strong { color: #fde68a; }
-      .command-metric.low strong { color: #93c5fd; }
-      .command-metric.info strong { color: #cbd5e1; }
-      .command-metric.system strong { color: #86efac; }
+      .command-metric.accent strong { color: var(--text); }
+      .command-metric.critical strong { color: var(--sev-critical); }
+      .command-metric.high strong { color: var(--sev-high); }
+      .command-metric.medium strong { color: var(--sev-medium); }
+      .command-metric.low strong { color: var(--primary); }
+      .command-metric.info strong { color: var(--text-2); }
+      .command-metric.system strong { color: var(--ok); }
       .content-grid {
         display: grid;
         grid-template-columns: 1.1fr 0.9fr;
@@ -407,16 +403,16 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
       .donut-center {
         width: 96px;
         height: 96px;
-        background: rgba(2, 6, 23, 0.95);
+        background: var(--surface);
         border-radius: 50%;
-        border: 1px solid rgba(148, 163, 184, 0.2);
+        border: 1px solid var(--border);
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
       }
       .donut-center .small {
-        color: #93a3bd;
+        color: var(--text-muted);
         font-size: 0.7rem;
         text-transform: uppercase;
       }
@@ -432,7 +428,7 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         grid-template-columns: 12px 1fr auto;
         gap: 0.6rem;
         align-items: center;
-        color: #dbeafe;
+        color: var(--text);
       }
       .swatch {
         width: 10px;
@@ -440,11 +436,11 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         border-radius: 50%;
         display: inline-block;
       }
-      .swatch.critical { background: #f87171; }
-      .swatch.high { background: #fb923c; }
-      .swatch.medium { background: #facc15; }
-      .swatch.low { background: #60a5fa; }
-      .swatch.info { background: #cbd5e1; }
+      .swatch.critical { background: var(--sev-critical); }
+      .swatch.high { background: var(--sev-high); }
+      .swatch.medium { background: var(--sev-medium); }
+      .swatch.low { background: var(--accent); }
+      .swatch.info { background: var(--text-2); }
       .score-buckets {
         display: grid;
         gap: 0.8rem;
@@ -454,11 +450,11 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         grid-template-columns: 52px 1fr 30px;
         gap: 0.7rem;
         align-items: center;
-        color: #dbeafe;
+        color: var(--text);
       }
       .bucket-bar {
         height: 10px;
-        background: rgba(148, 163, 184, 0.12);
+        background: var(--border);
         border-radius: 999px;
         overflow: hidden;
       }
@@ -466,7 +462,7 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         display: block;
         height: 100%;
         border-radius: inherit;
-        background: linear-gradient(90deg, #60a5fa, #facc15, #fb923c, #f87171);
+        background: linear-gradient(90deg, var(--accent), var(--sev-medium), var(--sev-high), var(--sev-critical));
       }
       .table-wrap {
         overflow: auto;
@@ -477,12 +473,12 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
       }
       th, td {
         padding: 0.7rem 0.5rem;
-        border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+        border-bottom: 1px solid var(--border);
         text-align: left;
         vertical-align: top;
       }
       th {
-        color: #93a3bd;
+        color: var(--text-muted);
         text-transform: uppercase;
         letter-spacing: 0.08em;
         font-size: 0.68rem;
@@ -499,23 +495,23 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         letter-spacing: 0.06em;
         font-weight: 700;
       }
-      .badge.critical { background: rgba(248, 113, 113, 0.12); color: #fca5a5; }
-      .badge.high { background: rgba(251, 146, 60, 0.12); color: #fdba74; }
-      .badge.medium { background: rgba(250, 204, 21, 0.12); color: #fde68a; }
-      .badge.low { background: rgba(96, 165, 250, 0.12); color: #93c5fd; }
-      .badge.info { background: rgba(203, 213, 225, 0.12); color: #e2e8f0; }
+      .badge.critical { background: rgba(180,35,24,0.12); color: var(--sev-critical); }
+      .badge.high { background: rgba(196,50,10,0.12); color: var(--sev-high); }
+      .badge.medium { background: rgba(181,113,0,0.12); color: var(--sev-medium); }
+      .badge.low { background: rgba(0,82,155,0.12); color: var(--primary); }
+      .badge.info { background: var(--border); color: var(--text); }
       .insight-list {
         display: grid;
         gap: 0.8rem;
       }
       .insight-item {
         padding: 0.9rem;
-        border: 1px solid rgba(148, 163, 184, 0.12);
+        border: 1px solid var(--border);
         border-radius: 12px;
-        background: rgba(15, 23, 42, 0.6);
+        background: var(--surface-alt);
       }
       .insight-label {
-        color: #93a3bd;
+        color: var(--text-muted);
         text-transform: uppercase;
         letter-spacing: 0.08em;
         font-size: 0.68rem;
@@ -525,7 +521,7 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         font-weight: 600;
       }
       .insight-metric {
-        color: #f8fafc;
+        color: var(--text);
         font-size: 1.2rem;
       }
       .recent-list {
@@ -538,9 +534,9 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         gap: 0.8rem;
         align-items: center;
         text-decoration: none;
-        color: #e2e8f0;
-        background: rgba(15, 23, 42, 0.6);
-        border: 1px solid rgba(148, 163, 184, 0.12);
+        color: var(--text);
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
         border-radius: 12px;
         padding: 0.75rem 0.9rem;
       }
@@ -550,11 +546,11 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         border-radius: 50%;
         display: inline-block;
       }
-      .severity-dot.critical { background: #f87171; }
-      .severity-dot.high { background: #fb923c; }
-      .severity-dot.medium { background: #facc15; }
-      .severity-dot.low { background: #60a5fa; }
-      .severity-dot.info { background: #cbd5e1; }
+      .severity-dot.critical { background: var(--sev-critical); }
+      .severity-dot.high { background: var(--sev-high); }
+      .severity-dot.medium { background: var(--sev-medium); }
+      .severity-dot.low { background: var(--accent); }
+      .severity-dot.info { background: var(--text-2); }
       .recent-body {
         min-width: 0;
       }
@@ -562,21 +558,22 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
         font-weight: 600;
       }
       .recent-meta, .recent-meta-right {
-        color: #93a3bd;
+        color: var(--text-muted);
         font-size: 0.75rem;
       }
       .small-score {
-        color: #f8fafc;
+        color: var(--text);
         margin-bottom: 0.2rem;
       }
       .empty-state {
         padding: 1rem;
         border-radius: 12px;
-        border: 1px dashed rgba(148, 163, 184, 0.2);
-        color: #cbd5e1;
+        border: 1px dashed var(--border);
+        color: var(--text-2);
       }
       @media (max-width: 960px) {
         .content-grid, .lower-grid, .donut-wrap { grid-template-columns: 1fr; }
+        .metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         .page-header { flex-direction: column; align-items: flex-start; }
       }
     `,
@@ -654,7 +651,7 @@ export class OverviewPageComponent implements OnInit {
     const medium = overview.medium / total * 100;
     const low = overview.low / total * 100;
     const info = overview.info / total * 100;
-    return `conic-gradient(#f87171 0 ${critical}%, #fb923c ${critical}% ${critical + high}%, #facc15 ${critical + high}% ${critical + high + medium}%, #60a5fa ${critical + high + medium}% ${critical + high + medium + low}%, #cbd5e1 ${critical + high + medium + low}% 100%)`;
+    return `conic-gradient(var(--sev-critical) 0 ${critical}%, var(--sev-high) ${critical}% ${critical + high}%, var(--sev-medium) ${critical + high}% ${critical + high + medium}%, var(--accent) ${critical + high + medium}% ${critical + high + medium + low}%, var(--text-2) ${critical + high + medium + low}% 100%)`;
   }
 
   aiRiskBuckets(overview: DashboardOverview): Array<{ label: string; value: number; percent: number }> {

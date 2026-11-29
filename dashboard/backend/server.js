@@ -686,8 +686,20 @@ async function aiEngineHealth() {
   }
 }
 
+async function openvasHealth() {
+  // OpenVAS is reached only by the security runner (gvmd socket); its health endpoint reports the socket.
+  try {
+    const response = await fetch(`${runnerBaseUrl}/internal/health`, { signal: AbortSignal.timeout(5000) });
+    const data = await response.json();
+    if (data.gvm_socket) return { status: 'online', message: 'gvmd socket reachable from the security runner.' };
+    return { status: 'offline', message: 'gvmd socket not mounted in the security runner.' };
+  } catch (_error) {
+    return { status: 'unknown', message: 'Security runner not reachable.' };
+  }
+}
+
 app.get('/api/system-health', async (_req, res) => {
-  const ai = await aiEngineHealth();
+  const [ai, openvas] = await Promise.all([aiEngineHealth(), openvasHealth()]);
   try {
     const [findings, products, tests, endpoints] = await Promise.all([
       fetchFromDefectDojo('/findings/', { limit: 1 }),
@@ -701,7 +713,7 @@ app.get('/api/system-health', async (_req, res) => {
         status: 'online',
         totalFindings: findings.count || 0,
       },
-      openvas: { status: 'unknown', message: 'Not directly queried; scans run through the security runner.' },
+      openvas,
       aiEngine: ai,
       database: { status: 'online', message: 'DefectDojo database is the primary source of truth.' },
       products: products.count || 0,
@@ -711,7 +723,7 @@ app.get('/api/system-health', async (_req, res) => {
   } catch (error) {
     res.status(error.statusCode || 500).json({
       defectdojo: { status: 'offline', message: error.message || 'DefectDojo unavailable.' },
-      openvas: { status: 'unknown' },
+      openvas,
       aiEngine: ai,
       database: { status: 'unknown' },
     });

@@ -15,15 +15,15 @@ import { Component, Input } from '@angular/core';
         align-items: center;
         padding: 0.3rem 0.7rem;
         border-radius: 999px;
-        border: 1px solid rgba(148, 163, 184, 0.2);
+        border: 1px solid var(--border);
         font-size: 0.7rem;
         text-transform: uppercase;
         letter-spacing: 0.08em;
       }
-      .status-pill.online, .status-pill.operational { background: rgba(34, 197, 94, 0.12); color: #86efac; border-color: rgba(34, 197, 94, 0.2); }
-      .status-pill.degraded { background: rgba(251, 146, 60, 0.12); color: #fdba74; border-color: rgba(251, 146, 60, 0.2); }
-      .status-pill.offline { background: rgba(248, 113, 113, 0.12); color: #fca5a5; border-color: rgba(248, 113, 113, 0.2); }
-      .status-pill.unknown { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.2); }
+      .status-pill.online, .status-pill.operational { background: rgba(6,118,71,0.12); color: var(--ok); border-color: rgba(6,118,71,0.14); }
+      .status-pill.degraded { background: rgba(196,50,10,0.12); color: var(--sev-high); border-color: rgba(196,50,10,0.14); }
+      .status-pill.offline { background: rgba(180,35,24,0.12); color: var(--sev-critical); border-color: rgba(180,35,24,0.14); }
+      .status-pill.unknown { background: var(--border); color: var(--text-2); border-color: var(--border); }
     `,
   ],
 })

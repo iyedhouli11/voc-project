@@ -73,16 +73,16 @@ interface AssetSummaryRow {
   styles: [
     `
       .page-header { margin-bottom: 1rem; }
-      .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; color: #93a3bd; font-size: 0.72rem; }
+      .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-size: 0.72rem; }
       h2 { margin: 0.2rem 0 0; }
-      .table-wrapper { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 16px; overflow:auto; }
+      .table-wrapper { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow:auto; }
       table { width: 100%; min-width: 1100px; border-collapse: collapse; }
-      th, td { padding: 0.9rem 1rem; border-bottom: 1px solid rgba(148, 163, 184, 0.12); text-align: left; }
-      th { color: #93a3bd; background: rgba(2, 6, 23, 0.5); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.7rem; }
+      th, td { padding: 0.9rem 1rem; border-bottom: 1px solid var(--border); text-align: left; }
+      th { color: var(--text-muted); background: var(--surface-alt); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.7rem; }
       tbody tr.clickable-row { cursor: pointer; }
-      tbody tr.clickable-row:hover { background: rgba(30,41,59,0.8); }
+      tbody tr.clickable-row:hover { background: var(--hover); }
       .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-      .empty-state { padding: 1rem; border-radius: 12px; border: 1px dashed rgba(148,163,184,0.2); color: #cbd5e1; }
+      .empty-state { padding: 1rem; border-radius: 12px; border: 1px dashed var(--border); color: var(--text-2); }
     `,
   ],
 })

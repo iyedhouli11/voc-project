@@ -21,11 +21,11 @@ import { Component, Input } from '@angular/core';
         letter-spacing: 0.04em;
         text-transform: uppercase;
       }
-      .severity-badge.critical { background: rgba(248, 113, 113, 0.12); color: #fca5a5; }
-      .severity-badge.high { background: rgba(251, 146, 60, 0.12); color: #fdba74; }
-      .severity-badge.medium { background: rgba(250, 204, 21, 0.12); color: #fde68a; }
-      .severity-badge.low { background: rgba(96, 165, 250, 0.12); color: #93c5fd; }
-      .severity-badge.info { background: rgba(203, 213, 225, 0.12); color: #e2e8f0; }
+      .severity-badge.critical { background: rgba(180,35,24,0.12); color: var(--sev-critical); }
+      .severity-badge.high { background: rgba(196,50,10,0.12); color: var(--sev-high); }
+      .severity-badge.medium { background: rgba(181,113,0,0.12); color: var(--sev-medium); }
+      .severity-badge.low { background: rgba(0,82,155,0.12); color: var(--primary); }
+      .severity-badge.info { background: var(--border); color: var(--text); }
     `,
   ],
 })

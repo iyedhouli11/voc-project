@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
-import { Observable, filter } from 'rxjs';
+import { Observable, catchError, filter, of } from 'rxjs';
 
 import { DashboardApiService } from '../../core/services/dashboard-api.service';
 import { SystemHealth } from '../../core/models/system-health.model';
@@ -14,7 +14,7 @@ import { TopbarComponent } from '../topbar/topbar.component';
   imports: [CommonModule, RouterOutlet, SidebarComponent, TopbarComponent],
   template: `
     <div class="app-shell">
-      <app-sidebar></app-sidebar>
+      <app-sidebar [health]="health$ | async"></app-sidebar>
       <div class="content-shell">
         <app-topbar [pageTitle]="pageTitle" [onRefresh]="onRefresh.bind(this)"></app-topbar>
         <main class="content-area">
@@ -28,8 +28,9 @@ import { TopbarComponent } from '../topbar/topbar.component';
       .app-shell {
         display: flex;
         min-height: 100vh;
-        background: #020817;
-        color: #e2e8f0;
+        background: var(--bg);
+        color: var(--text);
+        align-items: stretch;
       }
 
       .content-shell {
@@ -40,7 +41,9 @@ import { TopbarComponent } from '../topbar/topbar.component';
       }
 
       .content-area {
-        padding: 1.2rem;
+        padding: 1.5rem 1.75rem 2rem;
+        max-width: 1600px;
+        width: 100%;
       }
     `,
   ],
@@ -56,9 +59,14 @@ export class MainLayoutComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.health$ = this.api.systemHealth();
+    this.health$ = this.loadHealth();
     this.updateTitle();
     this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => this.updateTitle());
+  }
+
+  private loadHealth(): Observable<SystemHealth> {
+    // the backend answers 500 with a health body when DefectDojo is down: show it instead of nothing
+    return this.api.systemHealth().pipe(catchError((error) => of(error?.error as SystemHealth)));
   }
 
   private updateTitle(): void {
@@ -68,6 +76,6 @@ export class MainLayoutComponent implements OnInit {
   }
 
   onRefresh(): void {
-    this.health$ = this.api.systemHealth();
+    this.health$ = this.loadHealth();
   }
 }
