@@ -30,7 +30,7 @@ services:
       OLLAMA_FALLBACK_MODEL: ${OLLAMA_FALLBACK_MODEL:-none}  # set to mistral on a GPU host
       LLM_MIN_SCORE: "7.0"
       OLLAMA_NUM_THREAD: ${OLLAMA_NUM_THREAD:-0}
-      OLLAMA_NUM_PREDICT: ${OLLAMA_NUM_PREDICT:-160}   # max output tokens; lower = faster, shorter plans
+      OLLAMA_NUM_PREDICT: ${OLLAMA_NUM_PREDICT:-120}   # max output tokens; lower = faster, shorter plans
       MODEL_PATH: /data/risk_model.joblib
       ASSET_CRITICALITY_FILE: /data/asset_criticality.json
     volumes:
