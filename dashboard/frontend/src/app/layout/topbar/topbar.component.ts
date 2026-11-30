@@ -1,10 +1,15 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { Component, Input, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+
+import { ROLE_LABEL, TeamMember } from '../../core/models/ticket.model';
+import { DashboardApiService } from '../../core/services/dashboard-api.service';
+import { SessionService } from '../../core/services/session.service';
 
 @Component({
   selector: 'app-topbar',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   template: `
     <header class="topbar">
       <div>
@@ -12,6 +17,13 @@ import { Component, Input } from '@angular/core';
         <h1>{{ pageTitle }}</h1>
       </div>
       <div class="topbar-actions">
+        <label class="acting-as" title="Lab only: choose who you act as in the ticket workflow (no login yet)">
+          <span>Acting as</span>
+          <select [ngModel]="session.user?.id || ''" (ngModelChange)="choose($event)">
+            <option value="">Viewer (read only)</option>
+            <option *ngFor="let m of team" [value]="m.id">{{ m.name }} · {{ roleLabel(m) }}</option>
+          </select>
+        </label>
         <span class="env-pill">Lab environment</span>
         <span class="date">{{ today | date:'EEEE d MMMM y' }}</span>
         <button class="ghost-button" type="button" (click)="onRefresh?.()">Refresh</button>
@@ -36,6 +48,8 @@ import { Component, Input } from '@angular/core';
         background: rgba(0, 82, 155, 0.08); border: 1px solid rgba(0, 82, 155, 0.2);
         padding: 0.3rem 0.6rem; border-radius: 999px;
       }
+      .acting-as { display: flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; color: var(--text-muted); }
+      .acting-as select { padding: 0.4rem 0.5rem; border-radius: 8px; font-size: 0.85rem; max-width: 290px; }
       .ghost-button {
         border-radius: 8px; border: 1px solid var(--primary); background: var(--surface);
         color: var(--primary); padding: 0.5rem 0.9rem; font-weight: 600; cursor: pointer;
@@ -44,7 +58,26 @@ import { Component, Input } from '@angular/core';
     `,
   ],
 })
-export class TopbarComponent {
+export class TopbarComponent implements OnInit {
+  team: TeamMember[] = [];
+
+  constructor(
+    readonly session: SessionService,
+    private readonly api: DashboardApiService,
+  ) {}
+
+  ngOnInit(): void {
+    this.api.team().subscribe({ next: (r) => (this.team = r.team), error: () => (this.team = []) });
+  }
+
+  choose(id: string): void {
+    this.session.setUser(this.team.find((m) => m.id === id) || null);
+  }
+
+  roleLabel(member: TeamMember): string {
+    return ROLE_LABEL[member.role] || member.role;
+  }
+
   @Input() pageTitle = 'Overview';
   @Input() onRefresh: (() => void) | null = null;
   readonly today = new Date();

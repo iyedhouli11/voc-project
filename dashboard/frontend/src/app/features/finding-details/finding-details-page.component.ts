@@ -7,11 +7,12 @@ import { AI_RISK_THRESHOLDS, AI_SCORING_WEIGHTS } from '../../core/models/ai-ana
 import { Finding } from '../../core/models/finding.model';
 import { DashboardApiService } from '../../core/services/dashboard-api.service';
 import { LoadingStateComponent } from '../../shared/components/loading-state/loading-state.component';
+import { TicketPanelComponent } from '../../shared/components/ticket-panel/ticket-panel.component';
 
 @Component({
   selector: 'app-finding-details-page',
   standalone: true,
-  imports: [CommonModule, LoadingStateComponent, DatePipe],
+  imports: [CommonModule, LoadingStateComponent, DatePipe, TicketPanelComponent],
   template: `
     <ng-container *ngIf="finding$ | async as finding; else loadingTemplate">
       <section class="page-header">
@@ -35,6 +36,8 @@ import { LoadingStateComponent } from '../../shared/components/loading-state/loa
         <div class="meta-card"><span>Active</span><strong>{{ finding.active ? 'Yes' : 'No' }}</strong></div>
         <div class="meta-card"><span>Created</span><strong>{{ finding.created | date:'mediumDate' }}</strong></div>
       </div>
+
+      <app-ticket-panel [findingId]="finding.id"></app-ticket-panel>
 
       <div class="content-grid">
         <section class="panel">

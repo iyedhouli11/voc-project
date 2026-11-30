@@ -5,6 +5,8 @@ const path = require('path');
 const { SCAN_STATUS, MAX_CONCURRENT_JOBS, createJob, getJob, listJobs, activeJobs, updateJob } = require('./scan-job-store');
 const { startJob, cancelJob, validateTarget, validatePorts } = require('./scan-runner');
 const { buildAiIndex, computeKpis, aiAnalysisFromNote, hostFromFinding } = require('./voc-data');
+const tickets = require('./tickets');
+const fs = require('fs');
 
 require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 
@@ -19,6 +21,28 @@ const MAX_FINDINGS = Number(process.env.MAX_FINDINGS || 5000);
 
 app.use(cors({ origin: frontendOrigin }));
 app.use(express.json());
+
+// Team used by the ticket workflow. TEAM_FILE (JSON array of {id, name, role}) overrides the lab team.
+function loadTeam() {
+  const file = process.env.TEAM_FILE;
+  if (file && fs.existsSync(file)) {
+    try {
+      const team = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (Array.isArray(team) && team.length) return team;
+    } catch (error) {
+      console.error(`TEAM_FILE ignored: ${error.message}`);
+    }
+  }
+  return tickets.DEFAULT_TEAM;
+}
+const team = loadTeam();
+
+// Lab only: the dashboard has no login yet, so the user picks who they act as (X-VOC-User header).
+// The workflow rules are enforced here on the server; real authentication (SSO/LDAP) is future work.
+function actorFrom(req) {
+  const id = String(req.get('X-VOC-User') || '');
+  return team.find((member) => member.id === id) || null;
+}
 
 function buildQueryString(params = {}) {
   const searchParams = new URLSearchParams();
@@ -90,6 +114,18 @@ async function loadAiIndex() {
   } catch (_error) {
     return new Map();
   }
+}
+
+async function loadAllNotes() {
+  try {
+    return (await fetchAllFromDefectDojo('/notes/', { ordering: '-id' }, 20000)).results;
+  } catch (_error) {
+    return [];
+  }
+}
+
+function notesFromPayload(payload) {
+  return Array.isArray(payload) ? payload : payload?.results || payload?.notes || [];
 }
 
 async function loadFindingsWithAi(query = {}) {
@@ -224,6 +260,14 @@ function buildFindingsQuery(req) {
   if (req.query.status) params.status = String(req.query.status);
   if (req.query.verified !== undefined) params.verified = String(req.query.verified);
   if (req.query.ordering) params.ordering = String(req.query.ordering);
+
+  // Date filter on the discovery date (DefectDojo: discovered_after / discovered_before are exclusive).
+  const shiftDay = (value, days) => {
+    const time = Date.parse(String(value));
+    return Number.isNaN(time) ? null : new Date(time + days * 86400000).toISOString().slice(0, 10);
+  };
+  if (req.query.date_from) params.discovered_after = shiftDay(req.query.date_from, -1);
+  if (req.query.date_to) params.discovered_before = shiftDay(req.query.date_to, 1);
 
   return params;
 }
@@ -697,6 +741,99 @@ async function openvasHealth() {
     return { status: 'unknown', message: 'Security runner not reachable.' };
   }
 }
+
+// ---------------------------------------------------------------- remediation tickets
+app.get('/api/team', (_req, res) => {
+  res.json({ team, roles: tickets.ROLES });
+});
+
+function enrichTicket(ticket, finding, now = Date.now()) {
+  return {
+    ...ticket,
+    overdue: tickets.isOverdue(ticket, now),
+    findingActive: finding ? Boolean(finding.active) : null,
+    findingMitigated: finding ? Boolean(finding.is_mitigated) : null,
+  };
+}
+
+app.get('/api/tickets', async (req, res) => {
+  try {
+    const [notes, findings] = await Promise.all([loadAllNotes(), fetchAllFromDefectDojo('/findings/', {})]);
+    const byId = new Map(findings.results.map((f) => [Number(f.id), f]));
+    const now = Date.now();
+    let list = Array.from(tickets.buildTicketIndex(notes).values()).map((t) => enrichTicket(t, byId.get(Number(t.findingId)), now));
+    const summary = tickets.summarize(list, now);
+    const view = String(req.query.view || 'all');
+    const actor = actorFrom(req);
+    if (view === 'mine' && actor) list = list.filter((t) => t.assignee === actor.id && t.status !== tickets.STATUS.CLOSED);
+    if (view === 'to-verify') list = list.filter((t) => t.status === tickets.STATUS.RESOLVED);
+    if (view === 'escalations') list = list.filter((t) => t.escalated || t.overdue);
+    if (view === 'open') list = list.filter((t) => t.status !== tickets.STATUS.CLOSED);
+    if (view === 'closed') list = list.filter((t) => t.status === tickets.STATUS.CLOSED);
+    if (req.query.assignee) list = list.filter((t) => t.assignee === String(req.query.assignee));
+    const rank = { P1: 1, P2: 2, P3: 3, P4: 4 };
+    list.sort((a, b) => Number(b.overdue) - Number(a.overdue) || (rank[a.priority] || 9) - (rank[b.priority] || 9) || String(a.dueDate).localeCompare(String(b.dueDate)));
+    res.json({ count: list.length, summary, results: list });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ message: error.message || 'Unable to load tickets.' });
+  }
+});
+
+async function loadTicketContext(findingId) {
+  const [finding, notesPayload] = await Promise.all([
+    fetchFromDefectDojo(`/findings/${findingId}/`),
+    fetchFromDefectDojo(`/findings/${findingId}/notes/`).catch(() => []),
+  ]);
+  const notes = notesFromPayload(notesPayload);
+  const ticket = tickets.buildTicketIndex(notes).get(Number(findingId)) || null;
+  const ai = buildAiIndex(notes).get(Number(findingId)) || null;
+  return { finding, ticket, ai };
+}
+
+app.get('/api/tickets/:findingId', async (req, res) => {
+  try {
+    const findingId = Number(req.params.findingId);
+    if (!Number.isInteger(findingId) || findingId <= 0) return res.status(400).json({ message: 'Invalid finding id.' });
+    const { finding, ticket } = await loadTicketContext(findingId);
+    res.json({ ticket: ticket ? enrichTicket(ticket, finding) : null });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ message: error.message || 'Unable to load the ticket.' });
+  }
+});
+
+app.post('/api/tickets/:findingId/actions', async (req, res) => {
+  try {
+    const findingId = Number(req.params.findingId);
+    if (!Number.isInteger(findingId) || findingId <= 0) return res.status(400).json({ message: 'Invalid finding id.' });
+    const { finding, ticket, ai } = await loadTicketContext(findingId);
+    const context = {
+      id: findingId,
+      title: finding.title,
+      severity: finding.severity,
+      priority: ai?.priority || (ticket && ticket.priority) || null,
+      host: ai?.host || hostFromFinding(finding, ai),
+      port: ai?.port ?? null,
+    };
+    const next = tickets.applyAction(ticket, req.body || {}, { actor: actorFrom(req), team, finding: context });
+    await fetchFromDefectDojo(`/findings/${findingId}/notes/`, {}, { method: 'POST', body: { entry: tickets.buildTicketNote(next), private: false } });
+
+    // A verified fix closes the finding in DefectDojo, so MTTR and the remediation rate become real.
+    let warning = null;
+    if (next.status === tickets.STATUS.CLOSED) {
+      try {
+        await fetchFromDefectDojo(`/findings/${findingId}/`, {}, {
+          method: 'PATCH',
+          body: { active: false, is_mitigated: true, mitigated: next.verifiedAt },
+        });
+      } catch (error) {
+        warning = `Ticket closed, but DefectDojo did not mark the finding as mitigated: ${error.message}`;
+      }
+    }
+    res.json({ ticket: enrichTicket(next, { ...finding, active: next.status !== tickets.STATUS.CLOSED && finding.active }), warning });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ message: error.message || 'Ticket action failed.' });
+  }
+});
 
 app.get('/api/system-health', async (_req, res) => {
   const [ai, openvas] = await Promise.all([aiEngineHealth(), openvasHealth()]);

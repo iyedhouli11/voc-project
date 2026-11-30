@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -8,6 +8,8 @@ import { DashboardOverview } from '../models/dashboard-metrics.model';
 import { Finding } from '../models/finding.model';
 import { ScanRun } from '../models/scan.model';
 import { SystemHealth } from '../models/system-health.model';
+import { TeamMember, Ticket, TicketActionRequest, TicketSummary } from '../models/ticket.model';
+import { SessionService } from './session.service';
 
 export interface DashboardReport {
   generated_at: string;
@@ -34,7 +36,32 @@ export interface DashboardReport {
 export class DashboardApiService {
   private readonly baseUrl = environment.apiBaseUrl;
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(
+    private readonly http: HttpClient,
+    private readonly session: SessionService,
+  ) {}
+
+  private actorHeaders(): HttpHeaders {
+    const user = this.session.user;
+    return user ? new HttpHeaders({ 'X-VOC-User': user.id }) : new HttpHeaders();
+  }
+
+  team(): Observable<{ team: TeamMember[] }> {
+    return this.http.get<{ team: TeamMember[] }>(`${this.baseUrl}/team`);
+  }
+
+  tickets(view = 'open'): Observable<{ count: number; summary: TicketSummary; results: Ticket[] }> {
+    const params = new HttpParams().set('view', view);
+    return this.http.get<{ count: number; summary: TicketSummary; results: Ticket[] }>(`${this.baseUrl}/tickets`, { params, headers: this.actorHeaders() });
+  }
+
+  ticket(findingId: number): Observable<{ ticket: Ticket | null }> {
+    return this.http.get<{ ticket: Ticket | null }>(`${this.baseUrl}/tickets/${findingId}`);
+  }
+
+  ticketAction(findingId: number, body: TicketActionRequest): Observable<{ ticket: Ticket; warning: string | null }> {
+    return this.http.post<{ ticket: Ticket; warning: string | null }>(`${this.baseUrl}/tickets/${findingId}/actions`, body, { headers: this.actorHeaders() });
+  }
 
   overview(): Observable<DashboardOverview> {
     return this.http.get<DashboardOverview>(`${this.baseUrl}/dashboard/overview`);
@@ -49,6 +76,8 @@ export class DashboardApiService {
       status?: string;
       verified?: string;
       ordering?: string;
+      dateFrom?: string;
+      dateTo?: string;
     },
   ): Observable<{ count: number; results: Finding[]; next: string | null; previous: string | null; items?: Finding[] }> {
     let params = new HttpParams().set('limit', limit).set('offset', offset);
@@ -58,6 +87,8 @@ export class DashboardApiService {
     if (filters?.status) params = params.set('status', filters.status);
     if (filters?.verified) params = params.set('verified', filters.verified);
     if (filters?.ordering) params = params.set('ordering', filters.ordering);
+    if (filters?.dateFrom) params = params.set('date_from', filters.dateFrom);
+    if (filters?.dateTo) params = params.set('date_to', filters.dateTo);
 
     return this.http.get<{ count: number; results: Finding[]; next: string | null; previous: string | null; items?: Finding[] }>(`${this.baseUrl}/findings`, { params });
   }

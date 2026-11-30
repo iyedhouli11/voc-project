@@ -96,6 +96,19 @@ interface FindingsListResponse {
         <option value="false">No</option>
       </select>
 
+      <select [(ngModel)]="periodFilter" (ngModelChange)="onPeriodChange()" title="Discovery date">
+        <option value="">Any date</option>
+        <option value="1">Last 24 hours</option>
+        <option value="7">Last 7 days</option>
+        <option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option>
+        <option value="custom">Custom range</option>
+      </select>
+      <ng-container *ngIf="periodFilter === 'custom'">
+        <label class="date-field"><span>From</span><input type="date" [(ngModel)]="dateFrom" (ngModelChange)="applyFilters()" /></label>
+        <label class="date-field"><span>To</span><input type="date" [(ngModel)]="dateTo" (ngModelChange)="applyFilters()" /></label>
+      </ng-container>
+
       <button type="button" class="action-button" (click)="applyFilters()">Apply</button>
       <button type="button" class="secondary-button" (click)="clearFilters()">Clear filters</button>
     </div>
@@ -227,6 +240,8 @@ interface FindingsListResponse {
       .badge.low, .risk-pill.low { background: rgba(0,82,155,0.12); color:var(--primary); }
       .badge.info, .risk-pill.info { background: var(--border); color:var(--text); }
       .pagination { display:flex; align-items:center; justify-content:flex-end; gap:0.75rem; margin-top:1rem; color:var(--text-2); }
+      .date-field { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-muted); font-size: 0.8rem; }
+      .date-field input { padding: 0.45rem; border-radius: 8px; }
       .pagination button { padding: 0.55rem 0.8rem; }
       .pagination button:disabled { opacity:0.45; cursor:not-allowed; }
       .pagination label { display: inline-flex; align-items:center; gap:0.4rem; }
@@ -252,6 +267,9 @@ export class FindingsPageComponent implements OnInit {
   assetFilter = '';
   portFilter = '';
   sourceFilter = '';
+  periodFilter = '';
+  dateFrom = '';
+  dateTo = '';
 
   constructor(
     private readonly api: DashboardApiService,
@@ -344,6 +362,7 @@ export class FindingsPageComponent implements OnInit {
       status: this.statusFilter || undefined,
       verified: this.verifiedFilter || undefined,
       ordering: '-last_updated',
+      ...this.dateRange(),
     };
 
     this.api.findings(this.pageSize, offset, filters).pipe(
@@ -373,7 +392,29 @@ export class FindingsPageComponent implements OnInit {
     this.loadPage();
   }
 
+  onPeriodChange(): void {
+    if (this.periodFilter !== 'custom') {
+      this.dateFrom = '';
+      this.dateTo = '';
+    }
+    this.applyFilters();
+  }
+
+  // Discovery date window sent to the backend (date_from / date_to, inclusive).
+  private dateRange(): { dateFrom?: string; dateTo?: string } {
+    if (!this.periodFilter) return {};
+    if (this.periodFilter === 'custom') {
+      return { dateFrom: this.dateFrom || undefined, dateTo: this.dateTo || undefined };
+    }
+    const days = Number(this.periodFilter);
+    const from = new Date(Date.now() - days * 86400000);
+    return { dateFrom: from.toISOString().slice(0, 10) };
+  }
+
   clearFilters(): void {
+    this.periodFilter = '';
+    this.dateFrom = '';
+    this.dateTo = '';
     this.searchTerm = '';
     this.severityFilter = '';
     this.riskFilter = '';

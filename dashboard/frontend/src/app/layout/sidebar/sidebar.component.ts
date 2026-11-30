@@ -24,6 +24,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <div class="nav-group">Pilotage</div>
         <a routerLink="/overview" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Overview</a>
         <a routerLink="/findings" routerLinkActive="active">Findings</a>
+        <a routerLink="/tickets" routerLinkActive="active">Tickets</a>
         <a routerLink="/assets" routerLinkActive="active">Assets</a>
         <a routerLink="/ai-analysis" routerLinkActive="active">AI Security</a>
         <div class="nav-group">Opérations</div>
