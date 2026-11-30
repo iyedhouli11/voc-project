@@ -79,7 +79,13 @@ async function fetchFromDefectDojo(endpoint, query = {}, options = {}) {
   const payload = contentType.includes('application/json') ? await response.json() : await response.text();
 
   if (!response.ok) {
-    const message = typeof payload === 'string' ? payload : payload?.detail || payload?.error || 'DefectDojo API request failed';
+    // Validation errors (400) come back as { field: [messages] }: keep them so the cause is visible.
+    const fieldErrors = payload && typeof payload === 'object' && !payload.detail && !payload.error
+      ? Object.entries(payload).map(([key, value]) => `${key}: ${[].concat(value).join(' ')}`).join('; ')
+      : '';
+    const message = typeof payload === 'string'
+      ? payload.slice(0, 300)
+      : payload?.detail || payload?.error || (fieldErrors ? `DefectDojo rejected the request (${fieldErrors})` : 'DefectDojo API request failed');
     const error = new Error(message);
     error.statusCode = response.status;
     error.data = payload;
@@ -828,7 +834,9 @@ app.post('/api/tickets/:findingId/actions', async (req, res) => {
       try {
         await fetchFromDefectDojo(`/findings/${findingId}/`, {}, {
           method: 'PATCH',
-          body: { active: false, is_mitigated: true, mitigated: next.verifiedAt },
+          // No 'mitigated' timestamp: DefectDojo refuses to edit it unless EDITABLE_MITIGATED_DATA is on,
+          // and sets it itself (now) when is_mitigated becomes true.
+          body: { active: false, is_mitigated: true },
         });
       } catch (error) {
         warning = `Ticket closed, but DefectDojo did not mark the finding as mitigated: ${error.message}`;
