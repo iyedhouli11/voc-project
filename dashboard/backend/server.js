@@ -255,7 +255,12 @@ function buildFindingsQuery(req) {
   const offset = Number(req.query.offset || 0);
   const params = { limit, offset };
 
-  if (req.query.search) params.search = String(req.query.search);
+  // DefectDojo's findings API has no free-text `search` parameter (it is silently ignored),
+  // so map the search box to real filters: a number is a finding ID, anything else
+  // a case-insensitive title match (OpenVAS/Nmap titles carry the host and port).
+  const search = String(req.query.search || '').trim().replace(/^#/, '');
+  if (/^\d+$/.test(search)) params.id = search;
+  else if (search) params.title = search;
   if (req.query.severity) params.severity = String(req.query.severity);
   if (req.query.status) params.status = String(req.query.status);
   if (req.query.verified !== undefined) params.verified = String(req.query.verified);
