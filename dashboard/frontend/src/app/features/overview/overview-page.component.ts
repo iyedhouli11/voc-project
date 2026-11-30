@@ -36,7 +36,7 @@ import { SeverityBadgeComponent } from '../../shared/components/severity-badge/s
           <app-metric-card title="Remediation rate" [value]="k.remediationRate === null ? 'N/A' : k.remediationRate + '%'" [meta]="k.mitigatedFindings + ' mitigated / ' + (k.mitigatedFindings + k.openFindings)" accent="low"></app-metric-card>
           <app-metric-card title="MTTR" [value]="k.mttrDays === null ? 'N/A' : k.mttrDays + ' days'" meta="Mean time to remediate" accent="medium"></app-metric-card>
           <app-metric-card title="SLA overdue" [value]="k.slaOverdue" meta="P1 > 7 d · P2 > 30 d · P3 > 90 d" accent="high"></app-metric-card>
-          <app-metric-card title="AI coverage" [value]="k.aiCoveragePercent === null ? 'N/A' : k.aiCoveragePercent + '%'" [meta]="k.aiAnalysedOpen + ' open findings analysed'" accent="info"></app-metric-card>
+          <app-metric-card title="AI coverage" [value]="k.aiCoveragePercent === null ? 'N/A' : k.aiCoveragePercent + '%'" [meta]="k.aiAnalysedOpen + ' / ' + k.aiActionableOpen + ' open findings (Info excluded)'" accent="info"></app-metric-card>
           <app-metric-card title="Max risk score" [value]="k.maxRiskScore ?? 'N/A'" meta="Highest open AI score" accent="critical"></app-metric-card>
         </div>
 

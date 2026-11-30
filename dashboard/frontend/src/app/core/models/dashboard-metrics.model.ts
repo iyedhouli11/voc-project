@@ -31,6 +31,7 @@ export interface DashboardKpis {
   openFindings: number;
   mitigatedFindings: number;
   aiAnalysedOpen: number;
+  aiActionableOpen: number;
   aiCoveragePercent: number | null;
   overallRiskScore: number | null;
   maxRiskScore: number | null;

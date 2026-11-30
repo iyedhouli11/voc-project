@@ -160,7 +160,10 @@ function computeKpis(findings = [], aiIndex = new Map(), now = new Date()) {
   const criticalOpen = scoredOpen.filter((item) => item.priority === 'P1' || item.finding.severity === 'Critical');
   const newCritical = criticalOpen.filter((item) => now - new Date(item.finding.created || item.finding.date || 0) < DAY_MS);
 
-  const analysed = open.filter((f) => aiIndex.has(Number(f.id))).length;
+  // Info findings are not sent to the AI engine (batch default: Critical..Low), so coverage
+  // is measured on the actionable open findings only.
+  const actionable = open.filter((f) => f.severity !== 'Info');
+  const analysed = actionable.filter((f) => aiIndex.has(Number(f.id))).length;
   const aiScores = scoredOpen.filter((item) => !item.estimated).map((item) => item.score);
 
   return {
@@ -168,7 +171,8 @@ function computeKpis(findings = [], aiIndex = new Map(), now = new Date()) {
     openFindings: open.length,
     mitigatedFindings: mitigated.length,
     aiAnalysedOpen: analysed,
-    aiCoveragePercent: open.length ? round((analysed / open.length) * 100, 1) : null,
+    aiActionableOpen: actionable.length,
+    aiCoveragePercent: actionable.length ? round((analysed / actionable.length) * 100, 1) : null,
     overallRiskScore: aiScores.length ? round(aiScores.reduce((s, v) => s + v, 0) / aiScores.length) : null,
     maxRiskScore: aiScores.length ? Math.max(...aiScores) : null,
     priorityCounts: ['P1', 'P2', 'P3', 'P4'].reduce((acc, p) => ({ ...acc, [p]: scoredOpen.filter((i) => i.priority === p).length }), {}),
