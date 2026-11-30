@@ -81,7 +81,7 @@ async function fetchFromDefectDojo(endpoint, query = {}, options = {}) {
   if (!response.ok) {
     // Validation errors (400) come back as { field: [messages] }: keep them so the cause is visible.
     const fieldErrors = payload && typeof payload === 'object' && !payload.detail && !payload.error
-      ? Object.entries(payload).map(([key, value]) => `${key}: ${[].concat(value).join(' ')}`).join('; ')
+      ? Object.entries(payload).filter(([key]) => !['message', 'pro'].includes(key)).map(([key, value]) => `${key}: ${[].concat(value).join(' ')}`).join('; ')
       : '';
     const message = typeof payload === 'string'
       ? payload.slice(0, 300)
