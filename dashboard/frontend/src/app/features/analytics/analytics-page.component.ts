@@ -12,7 +12,7 @@ interface AnalyticsSnapshot {
   ports: Array<{ label: string; value: number }>; 
   assets: Array<{ label: string; value: number }>;
   sources: Array<{ label: string; value: number }>;
-  historicalUnavailable: boolean;
+  trend: Array<{ label: string; value: number; percent: number }>;
 }
 
 @Component({
@@ -73,9 +73,14 @@ interface AnalyticsSnapshot {
         </div>
       </section>
 
-      <section class="panel warning-panel" *ngIf="analytics.historicalUnavailable">
-        <h3>Historical trend</h3>
-        <p>Historical trend unavailable from current data source.</p>
+      <section class="panel">
+        <h3>Findings discovered per day</h3>
+        <div class="bar-list" *ngIf="analytics.trend.length; else emptyState">
+          <div class="bar-row" *ngFor="let row of analytics.trend">
+            <div class="row-head"><span>{{ row.label }}</span><strong>{{ row.value }}</strong></div>
+            <div class="bar-track"><span [style.width.%]="row.percent"></span></div>
+          </div>
+        </div>
       </section>
     </ng-container>
 
@@ -141,6 +146,7 @@ export class AnalyticsPageComponent implements OnInit {
     const ports = new Map<string, number>();
     const assets = new Map<string, number>();
     const sources = new Map<string, number>();
+    const days = new Map<string, number>();
 
     findings.forEach((finding) => {
       const sev = (finding.severity || 'Info').toString();
@@ -158,7 +164,7 @@ export class AnalyticsPageComponent implements OnInit {
         else aiBuckets[4].value += 1;
       }
 
-      const portKey = String(finding.asset?.port ?? 'Unknown');
+      const portKey = finding.asset?.port ? String(finding.asset.port) : 'No port (host-level)';
       ports.set(portKey, (ports.get(portKey) || 0) + 1);
 
       const assetKey = String(finding.asset?.host || finding.asset?.hostname || 'Unknown');
@@ -166,7 +172,14 @@ export class AnalyticsPageComponent implements OnInit {
 
       const sourceKey = String(finding.scanner || finding.source || 'Unspecified');
       sources.set(sourceKey, (sources.get(sourceKey) || 0) + 1);
+
+      // discovery date (DefectDojo "date"), used for the trend
+      const day = String(finding.date || finding.created || '').slice(0, 10);
+      if (day) days.set(day, (days.get(day) || 0) + 1);
     });
+
+    const trendRows = Array.from(days.entries()).sort((a, b) => a[0].localeCompare(b[0])).slice(-14);
+    const maxDay = Math.max(1, ...trendRows.map(([, value]) => value));
 
     const maxSeverity = Math.max(1, ...severity.map((item) => item.value));
     const maxAi = Math.max(1, ...aiBuckets.map((item) => item.value));
@@ -177,7 +190,7 @@ export class AnalyticsPageComponent implements OnInit {
       ports: Array.from(ports.entries()).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
       assets: Array.from(assets.entries()).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
       sources: Array.from(sources.entries()).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
-      historicalUnavailable: true,
+      trend: trendRows.map(([label, value]) => ({ label, value, percent: (value / maxDay) * 100 })),
     };
   }
 }

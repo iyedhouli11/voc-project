@@ -570,11 +570,36 @@ app.get('/api/kpis', async (_req, res) => {
   }
 });
 
+// DefectDojo findings only reference their test: map test id -> scanner name (cached 60 s).
+let testScannerCache = { at: 0, map: new Map() };
+function scannerLabel(scanType = '') {
+  const type = String(scanType);
+  if (/openvas/i.test(type)) return 'OpenVAS';
+  if (/nmap/i.test(type)) return 'Nmap';
+  if (/generic findings import/i.test(type)) return 'Nmap (VOC runner)';
+  return type || null;
+}
+async function loadTestScanners() {
+  if (Date.now() - testScannerCache.at < 60000) return testScannerCache.map;
+  try {
+    const tests = await fetchAllFromDefectDojo('/tests/', {}, 2000);
+    const map = new Map(tests.results.map((t) => [Number(t.id), scannerLabel(t.scan_type || t.test_type_name || '')]));
+    testScannerCache = { at: Date.now(), map };
+  } catch (_error) {
+    // keep the previous cache: the scanner column is informative only
+  }
+  return testScannerCache.map;
+}
+
 app.get('/api/findings', async (req, res) => {
   try {
     const params = buildFindingsQuery(req);
-    const [data, aiIndex] = await Promise.all([fetchFromDefectDojo('/findings/', params), loadAiIndex()]);
-    const results = (data.results || []).map((finding) => mapFinding(finding, aiIndex));
+    const [data, aiIndex, scanners] = await Promise.all([fetchFromDefectDojo('/findings/', params), loadAiIndex(), loadTestScanners()]);
+    const results = (data.results || []).map((finding) => {
+      const mapped = mapFinding(finding, aiIndex);
+      if (!mapped.scanner) mapped.scanner = scanners.get(Number(finding.test)) || null;
+      return mapped;
+    });
 
     res.json({
       count: data.count,

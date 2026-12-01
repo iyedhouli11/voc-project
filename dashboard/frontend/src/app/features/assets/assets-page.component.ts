@@ -42,15 +42,15 @@ interface AssetSummaryRow {
               <th>Total Findings</th>
               <th>Critical</th>
               <th>High</th>
-              <th>Risk Score</th>
+              <th>Max AI score</th>
             </tr>
           </thead>
           <tbody>
             <tr *ngFor="let asset of assets" [routerLink]="['/findings']" class="clickable-row">
               <td class="mono">{{ asset.ip || 'Not available' }}</td>
               <td>{{ asset.hostname || 'Not available' }}</td>
-              <td class="mono">{{ asset.ports.length ? asset.ports.join(', ') : 'Not available' }}</td>
-              <td>{{ asset.services.length ? asset.services.join(', ') : 'Data unavailable from current DefectDojo API' }}</td>
+              <td class="mono">{{ asset.ports.length ? asset.ports.join(', ') : '—' }}</td>
+              <td>{{ asset.services.length ? asset.services.join(', ') : '—' }}</td>
               <td>{{ asset.totalFindings }}</td>
               <td>{{ asset.critical }}</td>
               <td>{{ asset.high }}</td>
@@ -103,6 +103,20 @@ export class AssetsPageComponent implements OnInit {
     );
   }
 
+  // DefectDojo findings carry no service name: derive it from the well-known port, or from the finding title.
+  private serviceFor(port: unknown, title: string): string | null {
+    const known: Record<string, string> = {
+      '21': 'FTP', '22': 'SSH', '25': 'SMTP', '80': 'HTTP', '443': 'HTTPS', '3306': 'MySQL', '5432': 'PostgreSQL',
+      '6379': 'Redis', '8080': 'HTTP (alt)', '8161': 'ActiveMQ web console', '61616': 'ActiveMQ OpenWire', '5005': 'JDWP',
+    };
+    if (port && known[String(port)]) return known[String(port)];
+    const t = (title || '').toLowerCase();
+    if (t.includes('redis')) return 'Redis';
+    if (t.includes('activemq')) return 'ActiveMQ';
+    if (t.includes('ssh')) return 'SSH';
+    return null;
+  }
+
   private buildAssetRows(findings: Finding[]): AssetSummaryRow[] {
     const map = new Map<string, AssetSummaryRow>();
 
@@ -111,7 +125,7 @@ export class AssetsPageComponent implements OnInit {
       const key = (assetMeta.host || assetMeta.hostname || 'unknown').toString();
       const current = map.get(key) || {
         ip: assetMeta.host || 'Not available',
-        hostname: assetMeta.hostname || 'Not available',
+        hostname: assetMeta.hostname || '—',
         ports: [],
         services: [],
         totalFindings: 0,
@@ -127,13 +141,15 @@ export class AssetsPageComponent implements OnInit {
       if (assetMeta.port) {
         current.ports.push(String(assetMeta.port));
       }
-      if (assetMeta.service) {
-        current.services.push(String(assetMeta.service));
+      const service = assetMeta.service || this.serviceFor(assetMeta.port, finding.title);
+      if (service) {
+        current.services.push(String(service));
       }
 
+      // Highest AI score of the asset (same as "Max" on the Overview), not a running average.
       const score = finding.aiAnalysis?.aiRiskScore;
       if (typeof score === 'number') {
-        current.aiRiskScore = current.aiRiskScore === null ? score : (current.aiRiskScore + score) / 2;
+        current.aiRiskScore = current.aiRiskScore === null ? score : Math.max(current.aiRiskScore, score);
       }
 
       map.set(key, current);

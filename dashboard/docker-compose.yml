@@ -14,6 +14,8 @@ services:
       - "127.0.0.1:8081:8081"   # no auth on the API yet: local access only
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - scan_jobs:/app/data     # scan job history survives restarts and rebuilds
     networks:
       - dashboard_internal
       - ai-engine_ai_internal   # reach the AI engine health endpoint (start ai-engine first)
@@ -88,3 +90,4 @@ networks:
 volumes:
   greenbone-community-edition_gvmd_socket_vol:
     external: true
+  scan_jobs:

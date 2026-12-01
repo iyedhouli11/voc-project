@@ -34,7 +34,7 @@ interface AiInsightRow {
       </section>
 
       <div class="stats-grid">
-        <div class="stat-box"><span>AI Coverage</span><strong>{{ insights.coverage }} / {{ insights.total }}</strong></div>
+        <div class="stat-box"><span>AI Coverage (open, Info excluded)</span><strong>{{ insights.coverage }} / {{ insights.total }}</strong></div>
         <div class="stat-box"><span>Average AI Risk</span><strong>{{ insights.averageRisk !== null ? insights.averageRisk.toFixed(2) : 'N/A' }}</strong></div>
         <div class="stat-box"><span>Highest AI Risk</span><strong>{{ highestRiskScoreText(insights) }}</strong></div>
         <div class="stat-box"><span>Critical AI Risks</span><strong>{{ insights.criticalCount }}</strong></div>
@@ -130,7 +130,10 @@ export class AiAnalysisPageComponent implements OnInit {
   }
 
   private buildInsightState(findings: Finding[]): { coverage: number; total: number; averageRisk: number | null; highestRisk: AiInsightRow | null; criticalCount: number; highCount: number; rows: AiInsightRow[] } {
-    const rows = findings
+    // Same definition as the Overview card: open, actionable findings (Info is never sent to the AI engine,
+    // fixed findings are no longer a risk).
+    const actionable = findings.filter((finding) => finding.active !== false && finding.severity !== 'Info');
+    const rows = actionable
       .filter((finding) => finding.aiAnalysis?.available)
       .map((finding) => ({
         id: finding.id,
@@ -146,7 +149,7 @@ export class AiAnalysisPageComponent implements OnInit {
       }))
       .sort((left, right) => (right.aiScore ?? 0) - (left.aiScore ?? 0));
 
-    const total = findings.length;
+    const total = actionable.length;
     const coverage = total ? rows.length : 0;
     const averageRisk = rows.length ? rows.reduce((sum, row) => sum + (row.aiScore ?? 0), 0) / rows.length : null;
     const highestRisk = rows[0] || null;
