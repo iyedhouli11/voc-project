@@ -221,3 +221,16 @@ def test_complete_llm_plan_is_kept():
             "**Verify:** redis-cli -h host ping must return NOAUTH.")
     text, completed = llm.complete_sections(full, OPENVAS_REDIS)
     assert completed is False and "bind Redis" in text and "Verify: Re-scan" in text
+
+
+def test_default_credentials_template_wins_over_product_template():
+    from app.llm import template_remediation
+    text = template_remediation({"title": "Apache ActiveMQ Web Console Default / No Credentials (HTTP)_10.0.2.15_8161/tcp"})
+    assert "default account passwords" in text and "Upgrade" not in text
+
+
+def test_unfinished_fix_sentence_is_replaced_by_template():
+    from app.llm import complete_sections
+    finding = {"title": "Apache ActiveMQ Web Console Default / No Credentials (HTTP)"}
+    text, completed = complete_sections("Risk: Default credentials give full console access.\nFix: Upgrade and block access to port", finding)
+    assert completed and "default account passwords" in text and "to port\n" not in text

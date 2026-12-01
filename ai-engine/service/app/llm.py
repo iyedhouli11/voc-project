@@ -23,6 +23,10 @@ Details: {details}
 VERIFY_DEFAULT = "Re-scan the host and port and confirm DefectDojo closes the finding."
 
 TEMPLATES = [
+    # checked first: a default-credential finding is fixed by changing the credentials, not by an upgrade
+    (("default credentials", "default / no credentials", "no credentials", "brute force logins", "default password"),
+     "Change the default account passwords (for the ActiveMQ console: conf/jetty-realm.properties), remove unused "
+     "default accounts, and allow the admin console only from administrator hosts."),
     (("redis",), "Set `requirepass` (or ACL users) in redis.conf, bind to 127.0.0.1 or an internal interface, "
                  "enable protected-mode, upgrade Redis to a supported version, and restrict port 6379 with a firewall."),
     (("activemq", "openwire"), "Upgrade Apache ActiveMQ to 5.15.16 / 5.16.7 / 5.17.6 / 5.18.3 or later, block port 61616 "
@@ -82,8 +86,9 @@ def complete_sections(text: str, finding: dict, truncated: bool = False) -> tupl
     def usable(value: str | None, name: str = "") -> bool:
         if not value or len(re.sub(r"[\W\d_]", "", value)) < 12:
             return False
-        # the section the token cap stopped in must end like a finished sentence
-        return not (truncated and name == last and not re.search(r"[.!?`)\]]$", value))
+        # the last section the model wrote must end like a finished sentence (token cap or early stop
+        # can leave "... block access to port"): otherwise the validated template is used
+        return not (name == last and not re.search(r"[.!?`)\]]$", value))
 
     completed = False
     if not usable(sections.get("Risk"), "Risk"):
