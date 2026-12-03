@@ -1,4 +1,11 @@
+import os
 import subprocess
+
+# GMP credentials come from the environment (see .env.example), never from the code.
+USER = os.getenv("OPENVAS_USERNAME", "admin")
+PASSWORD = os.getenv("OPENVAS_PASSWORD", "")
+if not PASSWORD:
+    raise SystemExit("OPENVAS_PASSWORD is not set (see .env.example)")
 
 
 xml = subprocess.check_output(
@@ -10,9 +17,9 @@ xml = subprocess.check_output(
 "greenbone-community-edition-gvm-tools-1",
 "gvm-cli",
 "--gmp-username",
-"admin",
+USER,
 "--gmp-password",
-"admin",
+PASSWORD,
 "socket",
 "--xml",
 "<get_reports/>"

@@ -12,7 +12,7 @@ import psycopg2
 conn = psycopg2.connect(
     host="localhost",
     database="voc_db",
-    user="voc_user",
+    user=os.getenv("DB_USER", "voc_user"),
     password=os.getenv("DB_PASSWORD", "")
 )
 
