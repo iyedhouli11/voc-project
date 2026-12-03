@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, map, of } from 'rxjs';
 
 import { Finding } from '../../core/models/finding.model';
 import { DashboardApiService } from '../../core/services/dashboard-api.service';
@@ -34,7 +34,7 @@ interface AiInsightRow {
       </section>
 
       <div class="stats-grid">
-        <div class="stat-box"><span>AI Coverage</span><strong>{{ insights.coverage }} / {{ insights.total }}</strong></div>
+        <div class="stat-box"><span>AI Coverage (open, Info excluded)</span><strong>{{ insights.coverage }} / {{ insights.total }}</strong></div>
         <div class="stat-box"><span>Average AI Risk</span><strong>{{ insights.averageRisk !== null ? insights.averageRisk.toFixed(2) : 'N/A' }}</strong></div>
         <div class="stat-box"><span>Highest AI Risk</span><strong>{{ highestRiskScoreText(insights) }}</strong></div>
         <div class="stat-box"><span>Critical AI Risks</span><strong>{{ insights.criticalCount }}</strong></div>
@@ -51,8 +51,8 @@ interface AiInsightRow {
               <th>AI Score</th>
               <th>AI Level</th>
               <th>Exploitability</th>
-              <th>Business Impact</th>
-              <th>Urgency</th>
+              <th>Asset criticality</th>
+              <th>Exposure</th>
               <th>Priority</th>
             </tr>
           </thead>
@@ -74,7 +74,8 @@ interface AiInsightRow {
     </ng-container>
 
     <ng-template #loadingTemplate>
-      <app-loading-state></app-loading-state>
+      <div class="empty-state" *ngIf="errorMessage; else spinner">{{ errorMessage }}</div>
+      <ng-template #spinner><app-loading-state></app-loading-state></ng-template>
     </ng-template>
 
     <ng-template #emptyState>
@@ -84,36 +85,42 @@ interface AiInsightRow {
   styles: [
     `
       .page-header { margin-bottom: 1rem; }
-      .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; color: #93a3bd; font-size: 0.72rem; }
+      .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-size: 0.72rem; }
       h2 { margin: 0.2rem 0 0; }
       .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
-      .stat-box { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 14px; padding: 0.8rem 0.9rem; display:flex; flex-direction:column; gap:0.3rem; }
-      .stat-box span { color:#93a3bd; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.7rem; }
+      .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 0.8rem 0.9rem; display:flex; flex-direction:column; gap:0.3rem; }
+      .stat-box span { color:var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.7rem; }
       .stat-box strong { font-size:1.35rem; }
-      .table-wrapper { background: rgba(15,23,42,0.72); border:1px solid rgba(148,163,184,0.18); border-radius:16px; overflow:auto; }
+      .table-wrapper { background: var(--surface); border:1px solid var(--border); border-radius:16px; overflow:auto; }
       table { width:100%; min-width: 1100px; border-collapse:collapse; }
-      th, td { padding:0.8rem 0.9rem; border-bottom:1px solid rgba(148,163,184,0.12); text-align:left; }
-      th { color:#93a3bd; background: rgba(2,6,23,0.5); text-transform: uppercase; letter-spacing:0.08em; font-size:0.7rem; }
+      th, td { padding:0.8rem 0.9rem; border-bottom:1px solid var(--border); text-align:left; }
+      th { color:var(--text-muted); background: var(--surface-alt); text-transform: uppercase; letter-spacing:0.08em; font-size:0.7rem; }
       tbody tr.clickable-row { cursor:pointer; }
-      tbody tr.clickable-row:hover { background: rgba(30,41,59,0.8); }
+      tbody tr.clickable-row:hover { background: var(--hover); }
       .badge { display:inline-flex; align-items:center; border-radius:999px; padding:0.3rem 0.6rem; font-size:0.72rem; font-weight:700; }
-      .badge.critical { background: rgba(248,113,113,0.12); color:#fca5a5; }
-      .badge.high { background: rgba(251,146,60,0.12); color:#fdba74; }
-      .badge.medium { background: rgba(250,204,21,0.12); color:#fde68a; }
-      .badge.low { background: rgba(96,165,250,0.12); color:#93c5fd; }
-      .badge.info { background: rgba(203,213,225,0.12); color:#e2e8f0; }
-      .empty-state { padding:1rem; border-radius:12px; border:1px dashed rgba(148,163,184,0.2); color:#cbd5e1; }
+      .badge.critical { background: rgba(180,35,24,0.12); color:var(--sev-critical); }
+      .badge.high { background: rgba(196,50,10,0.12); color:var(--sev-high); }
+      .badge.medium { background: rgba(181,113,0,0.12); color:var(--sev-medium); }
+      .badge.low { background: rgba(0,82,155,0.12); color:var(--primary); }
+      .badge.info { background: var(--border); color:var(--text); }
+      .empty-state { padding:1rem; border-radius:12px; border:1px dashed var(--border); color:var(--text-2); }
     `,
   ],
 })
 export class AiAnalysisPageComponent implements OnInit {
-  insights$?: Observable<{ coverage: number; total: number; averageRisk: number | null; highestRisk: AiInsightRow | null; criticalCount: number; highCount: number; rows: AiInsightRow[] }>;
+  insights$?: Observable<{ coverage: number; total: number; averageRisk: number | null; highestRisk: AiInsightRow | null; criticalCount: number; highCount: number; rows: AiInsightRow[] } | null>;
+
+  errorMessage = '';
 
   constructor(private readonly api: DashboardApiService) {}
 
   ngOnInit(): void {
     this.insights$ = this.api.findings(200, 0).pipe(
       map((response) => this.buildInsightState(response.results || [])),
+      catchError((error) => {
+        this.errorMessage = `Could not load findings from the backend: ${error?.error?.message || error?.message || 'unknown error'}`;
+        return of(null);
+      }),
     );
   }
 
@@ -123,7 +130,10 @@ export class AiAnalysisPageComponent implements OnInit {
   }
 
   private buildInsightState(findings: Finding[]): { coverage: number; total: number; averageRisk: number | null; highestRisk: AiInsightRow | null; criticalCount: number; highCount: number; rows: AiInsightRow[] } {
-    const rows = findings
+    // Same definition as the Overview card: open, actionable findings (Info is never sent to the AI engine,
+    // fixed findings are no longer a risk).
+    const actionable = findings.filter((finding) => finding.active !== false && finding.severity !== 'Info');
+    const rows = actionable
       .filter((finding) => finding.aiAnalysis?.available)
       .map((finding) => ({
         id: finding.id,
@@ -139,7 +149,7 @@ export class AiAnalysisPageComponent implements OnInit {
       }))
       .sort((left, right) => (right.aiScore ?? 0) - (left.aiScore ?? 0));
 
-    const total = findings.length;
+    const total = actionable.length;
     const coverage = total ? rows.length : 0;
     const averageRisk = rows.length ? rows.reduce((sum, row) => sum + (row.aiScore ?? 0), 0) / rows.length : null;
     const highestRisk = rows[0] || null;

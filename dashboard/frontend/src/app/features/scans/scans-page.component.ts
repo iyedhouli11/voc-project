@@ -116,6 +116,7 @@ import { LoadingStateComponent } from '../../shared/components/loading-state/loa
           <div><span class="label">Completed</span><strong>{{ selected.completed_at ? (selected.completed_at | date:'medium') : 'In progress' }}</strong></div>
           <div><span class="label">Finding Count</span><strong>{{ selected.finding_count ?? 'N/A' }}</strong></div>
           <div><span class="label">DefectDojo Test ID</span><strong>{{ selected.dojo_test_id ?? 'N/A' }}</strong></div>
+          <div><span class="label">AI analysis</span><strong>{{ aiSummary(selected) }}</strong></div>
         </div>
 
         <div class="detail-error" *ngIf="selected.error">
@@ -135,41 +136,41 @@ import { LoadingStateComponent } from '../../shared/components/loading-state/loa
   styles: [
     `
       .page-header { margin-bottom: 1rem; }
-      .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; color: #93a3bd; font-size: 0.72rem; }
+      .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-size: 0.72rem; }
       h2 { margin: 0.2rem 0 0; }
-      .panel { background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 16px; padding: 1rem; margin-bottom: 1rem; }
+      .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1rem; margin-bottom: 1rem; }
       .table-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
       .form-panel h3, .table-panel h3 { margin-top: 0; }
       .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; }
-      label { display: grid; gap: 0.4rem; color: #cbd5e1; font-size: 0.8rem; }
-      input, select { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; color: #f8fafc; padding: 0.7rem 0.75rem; }
+      label { display: grid; gap: 0.4rem; color: var(--text-2); font-size: 0.8rem; }
+      input, select { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text); padding: 0.7rem 0.75rem; }
       .actions { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; }
-      button { background: rgba(37, 99, 235, 0.18); border: 1px solid rgba(96, 165, 250, 0.25); border-radius: 10px; color: #dbeafe; padding: 0.8rem 1rem; cursor: pointer; }
+      button { background: rgba(0,82,155,0.14); border: 1px solid rgba(0,82,155,0.14); border-radius: 10px; color: var(--text); padding: 0.8rem 1rem; cursor: pointer; }
       button[disabled] { opacity: 0.6; cursor: not-allowed; }
-      .secondary-button { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); color: #cbd5e1; }
-      .hint, .form-note { color: #93a3bd; font-size: 0.78rem; }
+      .secondary-button { background: var(--surface); border: 1px solid var(--border); color: var(--text-2); }
+      .hint, .form-note { color: var(--text-muted); font-size: 0.78rem; }
       .form-note { margin-top: 0.8rem; }
-      .error, .detail-error { color: #fca5a5; }
+      .error, .detail-error { color: var(--sev-critical); }
       .table-wrap { overflow: auto; }
       table { width: 100%; border-collapse: collapse; }
-      th, td { padding: 0.8rem 0.9rem; border-bottom: 1px solid rgba(148, 163, 184, 0.12); text-align: left; }
-      th { color: #93a3bd; background: rgba(2, 6, 23, 0.5); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.68rem; }
+      th, td { padding: 0.8rem 0.9rem; border-bottom: 1px solid var(--border); text-align: left; }
+      th { color: var(--text-muted); background: var(--surface-alt); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.68rem; }
       .scan-row { cursor: pointer; }
-      .scan-row.selected { background: rgba(37, 99, 235, 0.08); }
+      .scan-row.selected { background: rgba(0,82,155,0.08); }
       .status-badge { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; padding: 0.35rem 0.6rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
-      .status-badge.pending { background: rgba(148,163,184,0.12); color: #cbd5e1; }
-      .status-badge.running { background: rgba(96,165,250,0.12); color: #93c5fd; }
-      .status-badge.importing { background: rgba(250,204,21,0.12); color: #fde68a; }
-      .status-badge.ai_analysis { background: rgba(168,85,247,0.12); color: #d8b4fe; }
-      .status-badge.completed { background: rgba(34,197,94,0.12); color: #86efac; }
-      .status-badge.failed { background: rgba(248,113,113,0.12); color: #fca5a5; }
-      .status-badge.cancelled { background: rgba(148,163,184,0.12); color: #e2e8f0; }
+      .status-badge.pending { background: var(--border); color: var(--text-2); }
+      .status-badge.running { background: rgba(0,82,155,0.12); color: var(--primary); }
+      .status-badge.importing { background: rgba(181,113,0,0.12); color: var(--sev-medium); }
+      .status-badge.ai_analysis { background: rgba(105,65,198,0.12); color: var(--ai); }
+      .status-badge.completed { background: rgba(6,118,71,0.12); color: var(--ok); }
+      .status-badge.failed { background: rgba(180,35,24,0.12); color: var(--sev-critical); }
+      .status-badge.cancelled { background: var(--border); color: var(--text); }
       .detail-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
       .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-top: 1rem; }
       .detail-grid > div { display: flex; flex-direction: column; gap: 0.35rem; }
-      .label { color: #93a3bd; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; }
+      .label { color: var(--text-muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; }
       .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-      .empty-state { padding: 1rem; border-radius: 12px; border: 1px dashed rgba(148,163,184,0.2); color: #cbd5e1; }
+      .empty-state { padding: 1rem; border-radius: 12px; border: 1px dashed var(--border); color: var(--text-2); }
     `,
   ],
 })
@@ -266,6 +267,16 @@ export class ScansPageComponent implements OnInit, OnDestroy {
         this.errorMessage = 'Cancellation is not available for this job.';
       },
     });
+  }
+
+  aiSummary(job: ScanRun): string {
+    const ai = job.ai_analysis;
+    if (!ai) return String(job.status || '').toUpperCase() === 'AI_ANALYSIS' ? 'Running...' : 'N/A';
+    if (ai.status === 'completed') {
+      const llm = ai.llm_seconds_max != null ? ` · LLM max ${ai.llm_seconds_max}s` : '';
+      return `${ai.analysed ?? 0}/${ai.selected ?? 0} analysed${llm}`;
+    }
+    return ai.reason ? `${ai.status}: ${ai.reason}` : String(ai.status || 'N/A');
   }
 
   statusClass(status: string | null | undefined): string {

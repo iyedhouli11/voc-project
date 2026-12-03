@@ -8,7 +8,7 @@ if os.path.exists(_envf):
 OPENVAS_HOST="localhost"
 OPENVAS_PORT=9390
 
-OPENVAS_USER="admin"
+OPENVAS_USER = os.getenv("OPENVAS_USERNAME", "admin")
 OPENVAS_PASSWORD = os.getenv("OPENVAS_PASSWORD", "")
 
 
@@ -23,5 +23,5 @@ TARGETS = {
 }
 
 
-DOJO_URL="http://localhost:8080"
+DOJO_URL = os.getenv("DOJO_URL", "http://localhost:8080")
 DOJO_API_KEY = os.getenv("DOJO_API_KEY", "")

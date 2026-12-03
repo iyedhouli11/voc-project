@@ -20,10 +20,10 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
         place-items: center;
         min-height: 220px;
         text-align: center;
-        border: 1px solid rgba(248, 113, 113, 0.25);
+        border: 1px solid rgba(180,35,24,0.14);
         border-radius: 16px;
-        background: rgba(15, 23, 42, 0.8);
-        color: #dfe7f3;
+        background: var(--surface);
+        color: var(--text);
         padding: 2rem;
       }
 
@@ -33,8 +33,8 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
         width: 42px;
         height: 42px;
         border-radius: 50%;
-        background: rgba(248, 113, 113, 0.12);
-        color: #fca5a5;
+        background: rgba(180,35,24,0.12);
+        color: var(--sev-critical);
         font-size: 1.4rem;
         font-weight: 700;
         margin-bottom: 1rem;
@@ -47,11 +47,11 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 
       p {
         margin: 0 0 1rem;
-        color: #cbd5e1;
+        color: var(--text-2);
       }
 
       button {
-        background: #1d4ed8;
+        background: var(--primary);
         color: white;
         border: 0;
         border-radius: 10px;

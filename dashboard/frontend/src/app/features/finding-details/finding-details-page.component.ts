@@ -7,11 +7,12 @@ import { AI_RISK_THRESHOLDS, AI_SCORING_WEIGHTS } from '../../core/models/ai-ana
 import { Finding } from '../../core/models/finding.model';
 import { DashboardApiService } from '../../core/services/dashboard-api.service';
 import { LoadingStateComponent } from '../../shared/components/loading-state/loading-state.component';
+import { TicketPanelComponent } from '../../shared/components/ticket-panel/ticket-panel.component';
 
 @Component({
   selector: 'app-finding-details-page',
   standalone: true,
-  imports: [CommonModule, LoadingStateComponent, DatePipe],
+  imports: [CommonModule, LoadingStateComponent, DatePipe, TicketPanelComponent],
   template: `
     <ng-container *ngIf="finding$ | async as finding; else loadingTemplate">
       <section class="page-header">
@@ -35,6 +36,8 @@ import { LoadingStateComponent } from '../../shared/components/loading-state/loa
         <div class="meta-card"><span>Active</span><strong>{{ finding.active ? 'Yes' : 'No' }}</strong></div>
         <div class="meta-card"><span>Created</span><strong>{{ finding.created | date:'mediumDate' }}</strong></div>
       </div>
+
+      <app-ticket-panel [findingId]="finding.id"></app-ticket-panel>
 
       <div class="content-grid">
         <section class="panel">
@@ -90,22 +93,22 @@ import { LoadingStateComponent } from '../../shared/components/loading-state/loa
 
         <div class="metric-grid">
           <div class="metric-card">
-            <div class="metric-label">Severity</div>
+            <div class="metric-label">CVSS (40%)</div>
             <div class="metric-value">{{ formatMetric(finding.aiAnalysis?.severityScore) }}</div>
             <div class="progress"><span [style.width.%]="toPercent(finding.aiAnalysis?.severityScore)"></span></div>
           </div>
           <div class="metric-card">
-            <div class="metric-label">Exploitability</div>
+            <div class="metric-label">Exploitability (25%)</div>
             <div class="metric-value">{{ formatMetric(finding.aiAnalysis?.exploitabilityScore) }}</div>
             <div class="progress"><span [style.width.%]="toPercent(finding.aiAnalysis?.exploitabilityScore)"></span></div>
           </div>
           <div class="metric-card">
-            <div class="metric-label">Business Impact</div>
+            <div class="metric-label">Asset criticality (20%)</div>
             <div class="metric-value">{{ formatMetric(finding.aiAnalysis?.businessImpactScore) }}</div>
             <div class="progress"><span [style.width.%]="toPercent(finding.aiAnalysis?.businessImpactScore)"></span></div>
           </div>
           <div class="metric-card">
-            <div class="metric-label">Urgency</div>
+            <div class="metric-label">Network exposure (15%)</div>
             <div class="metric-value">{{ formatMetric(finding.aiAnalysis?.urgencyScore) }}</div>
             <div class="progress"><span [style.width.%]="toPercent(finding.aiAnalysis?.urgencyScore)"></span></div>
           </div>
@@ -131,6 +134,10 @@ import { LoadingStateComponent } from '../../shared/components/loading-state/loa
         <div class="subsection" *ngIf="finding.aiAnalysis?.priority">
           <h4>Priority</h4>
           <p>{{ finding.aiAnalysis?.priority }}</p>
+          <p class="formula-note" *ngIf="finding.aiAnalysis?.llmSource">
+            Scoring method: {{ finding.aiAnalysis?.method || 'n/a' }} · Remediation by {{ finding.aiAnalysis?.llmSource }}
+            ({{ finding.aiAnalysis?.llmSeconds }} s) · AI suggestion, to be validated by an analyst.
+          </p>
         </div>
       </section>
 
@@ -142,7 +149,7 @@ import { LoadingStateComponent } from '../../shared/components/loading-state/loa
             <strong>{{ weight.percent }}%</strong>
           </div>
         </div>
-        <p class="formula-note">Final Risk Score = Severity × 0.30 + Exploitability × 0.30 + Business Impact × 0.25 + Urgency × 0.15</p>
+        <p class="formula-note">Risk score = CVSS × 0.40 + Exploitability × 0.25 + Asset criticality × 0.20 + Network exposure × 0.15 (rules-v2 adds SSVC escalations for exposed services without authentication)</p>
         <div class="thresholds">
           <div class="threshold-row" *ngFor="let threshold of riskThresholds">
             <span>{{ threshold.label }}</span>
@@ -166,53 +173,53 @@ import { LoadingStateComponent } from '../../shared/components/loading-state/loa
   styles: [
     `
       .page-header { margin-bottom: 1rem; }
-      .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; color: #93a3bd; font-size: 0.72rem; }
+      .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-size: 0.72rem; }
       h2 { margin: 0.25rem 0 0; }
-      .header-meta { display:flex; flex-wrap:wrap; align-items:center; gap:0.75rem; margin-top:0.75rem; color:#cbd5e1; }
-      .meta-id, .meta-status { color: #cbd5e1; }
+      .header-meta { display:flex; flex-wrap:wrap; align-items:center; gap:0.75rem; margin-top:0.75rem; color:var(--text-2); }
+      .meta-id, .meta-status { color: var(--text-2); }
       .meta-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:1rem; margin-bottom:1rem; }
-      .meta-card, .panel { background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(148, 163, 184, 0.18); border-radius:16px; padding:1rem; }
+      .meta-card, .panel { background: var(--surface); border: 1px solid var(--border); border-radius:16px; padding:1rem; }
       .meta-card { display:flex; flex-direction:column; gap:0.35rem; }
-      .meta-card span { color:#93a3bd; text-transform: uppercase; letter-spacing: 0.08em; font-size:0.72rem; }
+      .meta-card span { color:var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-size:0.72rem; }
       .content-grid { display:grid; grid-template-columns: 1fr 1fr; gap:1rem; margin-bottom:1rem; }
       .full-width { margin-bottom: 1rem; }
       h3 { margin-top:0; }
       dl { display:grid; gap:0.8rem; }
-      dl > div { display:flex; justify-content:space-between; gap:1rem; padding-bottom:0.5rem; border-bottom:1px solid rgba(148,163,184,0.12); }
-      dt { color:#93a3bd; }
+      dl > div { display:flex; justify-content:space-between; gap:1rem; padding-bottom:0.5rem; border-bottom:1px solid var(--border); }
+      dt { color:var(--text-muted); }
       dd { margin:0; }
       .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
       .badge, .risk-pill, .score-badge { display:inline-flex; align-items:center; border-radius:999px; padding:0.35rem 0.7rem; font-size:0.72rem; font-weight:700; }
-      .badge.critical { background: rgba(248,113,113,0.12); color:#fca5a5; }
-      .badge.high { background: rgba(251,146,60,0.12); color:#fdba74; }
-      .badge.medium { background: rgba(250,204,21,0.12); color:#fde68a; }
-      .badge.low { background: rgba(96,165,250,0.12); color:#93c5fd; }
-      .badge.info { background: rgba(203,213,225,0.12); color:#e2e8f0; }
-      .risk-pill.critical { background: rgba(248,113,113,0.12); color:#fca5a5; }
-      .risk-pill.high { background: rgba(251,146,60,0.12); color:#fdba74; }
-      .risk-pill.medium { background: rgba(250,204,21,0.12); color:#fde68a; }
-      .risk-pill.low { background: rgba(96,165,250,0.12); color:#93c5fd; }
-      .risk-pill.info { background: rgba(203,213,225,0.12); color:#e2e8f0; }
-      .score-badge { background: rgba(37,99,235,0.12); color:#bfdbfe; }
+      .badge.critical { background: rgba(180,35,24,0.12); color:var(--sev-critical); }
+      .badge.high { background: rgba(196,50,10,0.12); color:var(--sev-high); }
+      .badge.medium { background: rgba(181,113,0,0.12); color:var(--sev-medium); }
+      .badge.low { background: rgba(0,82,155,0.12); color:var(--primary); }
+      .badge.info { background: var(--border); color:var(--text); }
+      .risk-pill.critical { background: rgba(180,35,24,0.12); color:var(--sev-critical); }
+      .risk-pill.high { background: rgba(196,50,10,0.12); color:var(--sev-high); }
+      .risk-pill.medium { background: rgba(181,113,0,0.12); color:var(--sev-medium); }
+      .risk-pill.low { background: rgba(0,82,155,0.12); color:var(--primary); }
+      .risk-pill.info { background: var(--border); color:var(--text); }
+      .score-badge { background: rgba(0,82,155,0.12); color:var(--text-2); }
       .analysis-header { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
       .ai-score-panel { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:1rem; margin:1rem 0; }
-      .score-block { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148,163,184,0.12); border-radius:12px; padding:0.9rem; display:flex; flex-direction:column; gap:0.4rem; }
-      .score-block.emphasis { border-color: rgba(96,165,250,0.3); }
-      .score-block span { color:#93a3bd; text-transform:uppercase; letter-spacing:0.06em; font-size:0.68rem; }
+      .score-block { background: var(--surface); border: 1px solid var(--border); border-radius:12px; padding:0.9rem; display:flex; flex-direction:column; gap:0.4rem; }
+      .score-block.emphasis { border-color: rgba(0,82,155,0.35); }
+      .score-block span { color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em; font-size:0.68rem; }
       .score-block strong { font-size:1.4rem; }
       .metric-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:1rem; margin-top:1rem; }
-      .metric-card { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148,163,184,0.12); border-radius:12px; padding:0.9rem; }
-      .metric-label { color:#93a3bd; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; }
+      .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius:12px; padding:0.9rem; }
+      .metric-label { color:var(--text-muted); font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; }
       .metric-value { margin:0.5rem 0; font-size:1.2rem; }
-      .progress { height:8px; border-radius:999px; background: rgba(148,163,184,0.12); overflow:hidden; }
-      .progress span { display:block; height:100%; background: linear-gradient(90deg, #60a5fa, #c084fc); border-radius:999px; }
+      .progress { height:8px; border-radius:999px; background: var(--border); overflow:hidden; }
+      .progress span { display:block; height:100%; background: linear-gradient(90deg, var(--accent), var(--ai)); border-radius:999px; }
       .subsection { margin-top:1.25rem; }
       .subsection h4 { margin:0 0 0.5rem; }
-      .rich-text, .remediation { line-height:1.6; color: #e2e8f0; }
+      .rich-text, .remediation { line-height:1.6; color: var(--text); }
       .rich-text { white-space: pre-wrap; }
       .formula-note { margin-top:0.75rem; }
       .score-formula { display:grid; gap:0.5rem; }
-      .formula-row, .threshold-row { display:flex; justify-content:space-between; gap:1rem; padding:0.6rem 0; border-bottom:1px solid rgba(148,163,184,0.12); }
+      .formula-row, .threshold-row { display:flex; justify-content:space-between; gap:1rem; padding:0.6rem 0; border-bottom:1px solid var(--border); }
       .thresholds { margin-top:0.75rem; }
       @media (max-width: 900px) { .content-grid { grid-template-columns:1fr; } }
     `,

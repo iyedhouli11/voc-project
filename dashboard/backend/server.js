@@ -4,6 +4,9 @@ const path = require('path');
 
 const { SCAN_STATUS, MAX_CONCURRENT_JOBS, createJob, getJob, listJobs, activeJobs, updateJob } = require('./scan-job-store');
 const { startJob, cancelJob, validateTarget, validatePorts } = require('./scan-runner');
+const { buildAiIndex, computeKpis, aiAnalysisFromNote, hostFromFinding } = require('./voc-data');
+const tickets = require('./tickets');
+const fs = require('fs');
 
 require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 
@@ -13,9 +16,33 @@ const ddApiUrl = (process.env.DD_API_URL || 'http://localhost:8080/api/v2').repl
 const ddToken = process.env.DD_API_TOKEN;
 const frontendOrigin = process.env.FRONTEND_URL || 'http://localhost:4200';
 const runnerBaseUrl = process.env.RUNNER_BASE_URL || 'http://security-runner:8082';
+const aiEngineUrl = (process.env.AI_ENGINE_URL || 'http://voc-ai-engine:8000').replace(/\/$/, '');
+const MAX_FINDINGS = Number(process.env.MAX_FINDINGS || 5000);
 
 app.use(cors({ origin: frontendOrigin }));
 app.use(express.json());
+
+// Team used by the ticket workflow. TEAM_FILE (JSON array of {id, name, role}) overrides the lab team.
+function loadTeam() {
+  const file = process.env.TEAM_FILE;
+  if (file && fs.existsSync(file)) {
+    try {
+      const team = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (Array.isArray(team) && team.length) return team;
+    } catch (error) {
+      console.error(`TEAM_FILE ignored: ${error.message}`);
+    }
+  }
+  return tickets.DEFAULT_TEAM;
+}
+const team = loadTeam();
+
+// Lab only: the dashboard has no login yet, so the user picks who they act as (X-VOC-User header).
+// The workflow rules are enforced here on the server; real authentication (SSO/LDAP) is future work.
+function actorFrom(req) {
+  const id = String(req.get('X-VOC-User') || '');
+  return team.find((member) => member.id === id) || null;
+}
 
 function buildQueryString(params = {}) {
   const searchParams = new URLSearchParams();
@@ -52,7 +79,13 @@ async function fetchFromDefectDojo(endpoint, query = {}, options = {}) {
   const payload = contentType.includes('application/json') ? await response.json() : await response.text();
 
   if (!response.ok) {
-    const message = typeof payload === 'string' ? payload : payload?.detail || payload?.error || 'DefectDojo API request failed';
+    // Validation errors (400) come back as { field: [messages] }: keep them so the cause is visible.
+    const fieldErrors = payload && typeof payload === 'object' && !payload.detail && !payload.error
+      ? Object.entries(payload).filter(([key]) => !['message', 'pro'].includes(key)).map(([key, value]) => `${key}: ${[].concat(value).join(' ')}`).join('; ')
+      : '';
+    const message = typeof payload === 'string'
+      ? payload.slice(0, 300)
+      : payload?.detail || payload?.error || (fieldErrors ? `DefectDojo rejected the request (${fieldErrors})` : 'DefectDojo API request failed');
     const error = new Error(message);
     error.statusCode = response.status;
     error.data = payload;
@@ -60,6 +93,50 @@ async function fetchFromDefectDojo(endpoint, query = {}, options = {}) {
   }
 
   return payload;
+}
+
+// Reads every page of a DefectDojo list endpoint (the old code only looked at the first 100 findings).
+async function fetchAllFromDefectDojo(endpoint, query = {}, max = MAX_FINDINGS) {
+  const pageSize = 250;
+  const results = [];
+  let offset = 0;
+  let total = null;
+  while (results.length < max) {
+    const page = await fetchFromDefectDojo(endpoint, { ...query, limit: pageSize, offset });
+    total = page.count ?? total;
+    const items = page.results || [];
+    results.push(...items);
+    if (!page.next || !items.length) break;
+    offset += pageSize;
+  }
+  return { count: total ?? results.length, results: results.slice(0, max) };
+}
+
+// AI analyses are stored by the AI engine as DefectDojo notes tagged [VOC-AI] (single source of truth).
+async function loadAiIndex() {
+  try {
+    const notes = await fetchAllFromDefectDojo('/notes/', { ordering: '-id' }, 20000);
+    return buildAiIndex(notes.results);
+  } catch (_error) {
+    return new Map();
+  }
+}
+
+async function loadAllNotes() {
+  try {
+    return (await fetchAllFromDefectDojo('/notes/', { ordering: '-id' }, 20000)).results;
+  } catch (_error) {
+    return [];
+  }
+}
+
+function notesFromPayload(payload) {
+  return Array.isArray(payload) ? payload : payload?.results || payload?.notes || [];
+}
+
+async function loadFindingsWithAi(query = {}) {
+  const [findings, aiIndex] = await Promise.all([fetchAllFromDefectDojo('/findings/', query), loadAiIndex()]);
+  return { findings: findings.results, count: findings.count, aiIndex };
 }
 
 function getSeverityCounts(findings = []) {
@@ -94,7 +171,11 @@ function extractAiBlock(description = '') {
   return matches[matches.length - 1][1];
 }
 
-function safeAiAnalysis(findingOrDescription) {
+function safeAiAnalysis(findingOrDescription, aiIndex = null) {
+  const fromNote = aiIndex && findingOrDescription && typeof findingOrDescription === 'object'
+    ? aiAnalysisFromNote(aiIndex.get(Number(findingOrDescription.id)), findingOrDescription.id)
+    : null;
+  if (fromNote) return fromNote;
   const description = typeof findingOrDescription === 'string' ? findingOrDescription : (findingOrDescription?.description || '');
   const aiBlock = extractAiBlock(description);
   const aiMatch = aiBlock.match(/AI Risk Score:\s*\n?([0-9.]+)\/10/i);
@@ -132,7 +213,10 @@ function safeAiAnalysis(findingOrDescription) {
 
 function extractEndpointData(finding = {}) {
   const endpointValue = finding.endpoint || finding.endpoint_obj || finding.endpoints || null;
-  const endpoint = Array.isArray(endpointValue) ? endpointValue[0] : endpointValue || {};
+  // DefectDojo returns endpoints: [] for findings without endpoints (Nmap/OpenVAS imports here):
+  // [][0] is undefined, so always fall back to an object (crashed /api/findings for every page using it).
+  const first = Array.isArray(endpointValue) ? endpointValue[0] : endpointValue;
+  const endpoint = first && typeof first === 'object' ? first : {};
   const host = endpoint.host || endpoint.hostname || endpoint.ip || endpoint.address || finding.endpoint_host || null;
   const port = endpoint.port || endpoint.port_number || finding.port || null;
   const protocol = endpoint.protocol || endpoint.protocol_name || finding.protocol || null;
@@ -149,7 +233,7 @@ function extractEndpointData(finding = {}) {
   };
 }
 
-function mapFinding(finding = {}) {
+function mapFinding(finding = {}, aiIndex = null) {
   const fields = [
     'id', 'title', 'description', 'severity', 'status', 'verified', 'active', 'false_p', 'duplicate', 'out_of_scope',
     'date', 'created', 'last_updated', 'numerical_severity', 'test', 'test_id', 'product', 'product_id', 'engagement',
@@ -162,8 +246,12 @@ function mapFinding(finding = {}) {
     mapped[field] = normalizeNullable(finding[field]);
   });
 
-  mapped.aiAnalysis = safeAiAnalysis(finding);
+  mapped.aiAnalysis = safeAiAnalysis(finding, aiIndex);
   mapped.asset = extractEndpointData(finding);
+  if (!mapped.asset.host) mapped.asset.host = hostFromFinding(finding, aiIndex ? aiIndex.get(Number(finding.id)) : null);
+  if (!mapped.asset.port && mapped.aiAnalysis && aiIndex && aiIndex.get(Number(finding.id))) {
+    mapped.asset.port = aiIndex.get(Number(finding.id)).port;
+  }
 
   return mapped;
 }
@@ -173,11 +261,24 @@ function buildFindingsQuery(req) {
   const offset = Number(req.query.offset || 0);
   const params = { limit, offset };
 
-  if (req.query.search) params.search = String(req.query.search);
+  // DefectDojo's findings API has no free-text `search` parameter (it is silently ignored),
+  // so map the search box to real filters: a number is a finding ID, anything else
+  // a case-insensitive title match (OpenVAS/Nmap titles carry the host and port).
+  const search = String(req.query.search || '').trim().replace(/^#/, '');
+  if (/^\d+$/.test(search)) params.id = search;
+  else if (search) params.title = search;
   if (req.query.severity) params.severity = String(req.query.severity);
   if (req.query.status) params.status = String(req.query.status);
   if (req.query.verified !== undefined) params.verified = String(req.query.verified);
   if (req.query.ordering) params.ordering = String(req.query.ordering);
+
+  // Date filter on the discovery date (DefectDojo: discovered_after / discovered_before are exclusive).
+  const shiftDay = (value, days) => {
+    const time = Date.parse(String(value));
+    return Number.isNaN(time) ? null : new Date(time + days * 86400000).toISOString().slice(0, 10);
+  };
+  if (req.query.date_from) params.discovered_after = shiftDay(req.query.date_from, -1);
+  if (req.query.date_to) params.discovered_before = shiftDay(req.query.date_to, 1);
 
   return params;
 }
@@ -238,6 +339,7 @@ function normalizeScanJob(job) {
     dojoTestId: job?.dojo_test_id ?? null,
     dojo_engagement_id: job?.dojo_engagement_id ?? null,
     dojoEngagementId: job?.dojo_engagement_id ?? null,
+    ai_analysis: job?.ai_analysis ?? null,
   };
 }
 
@@ -286,6 +388,7 @@ async function refreshRunnerJob(jobId) {
       finding_count: result.finding_count ?? current.finding_count ?? null,
       dojo_test_id: result.dojo_test_id ?? current.dojo_test_id ?? null,
       dojo_engagement_id: result.dojo_engagement_id ?? current.dojo_engagement_id ?? null,
+      ai_analysis: result.ai_analysis ?? current.ai_analysis ?? null,
     };
     return updateJob(jobId, patch);
   } catch (_error) {
@@ -406,49 +509,49 @@ app.post('/api/scans/:id/cancel', async (req, res) => {
 
 app.get('/api/dashboard/overview', async (_req, res) => {
   try {
-    const [findingsResponse, productsResponse, testsResponse, endpointsResponse] = await Promise.all([
-      fetchFromDefectDojo('/findings/', { limit: 100, ordering: '-created' }),
-      fetchFromDefectDojo('/products/', { limit: 20 }),
-      fetchFromDefectDojo('/tests/', { limit: 20 }),
-      fetchFromDefectDojo('/endpoints/', { limit: 20 }),
+    const [{ findings, count, aiIndex }, productsResponse, testsResponse, endpointsResponse] = await Promise.all([
+      loadFindingsWithAi({ ordering: '-created', duplicate: 'false' }),
+      fetchFromDefectDojo('/products/', { limit: 1 }),
+      fetchFromDefectDojo('/tests/', { limit: 1 }),
+      fetchFromDefectDojo('/endpoints/', { limit: 1 }),
     ]);
 
-    const findings = findingsResponse.results || [];
-    const severityCounts = getSeverityCounts(findings);
-    const aiAnalyzed = findings.filter((finding) => safeAiAnalysis(finding).available).length;
+    // Counts cover ALL findings (not only the first page) and only open ones (active, not mitigated).
+    const openFindings = findings.filter((f) => f.active && !f.is_mitigated && !f.false_p);
+    const severityCounts = getSeverityCounts(openFindings);
+    const kpis = computeKpis(findings, aiIndex);
 
-    const overview = {
-      totalFindings: findingsResponse.count || 0,
+    const toItem = (finding) => ({
+      id: finding.id,
+      title: finding.title,
+      severity: finding.severity,
+      status: finding.display_status || (finding.is_mitigated ? 'Mitigated' : 'Active'),
+      created: finding.created,
+      asset: hostFromFinding(finding, aiIndex.get(Number(finding.id))),
+      port: aiIndex.get(Number(finding.id))?.port ?? null,
+      aiAnalysis: safeAiAnalysis(finding, aiIndex),
+    });
+
+    res.json({
+      totalFindings: openFindings.length,
+      totalFindingsAllStatuses: count,
       critical: severityCounts.Critical,
       high: severityCounts.High,
       medium: severityCounts.Medium,
       low: severityCounts.Low,
       info: severityCounts.Info,
-      aiAnalyzed,
+      aiAnalyzed: kpis.aiAnalysedOpen,
       totalProducts: productsResponse.count || 0,
       totalTests: testsResponse.count || 0,
       activeEndpoints: endpointsResponse.count || 0,
       lastSynchronized: new Date().toISOString(),
-      riskDistribution: [
-        { label: 'Critical', value: severityCounts.Critical },
-        { label: 'High', value: severityCounts.High },
-        { label: 'Medium', value: severityCounts.Medium },
-        { label: 'Low', value: severityCounts.Low },
-        { label: 'Info', value: severityCounts.Info },
-      ],
-      recentFindings: findings.slice(0, 8).map((finding) => ({
-        id: finding.id,
-        title: finding.title,
-        severity: finding.severity,
-        status: finding.display_status || 'Active',
-        created: finding.created,
-        asset: finding.test ? finding.test.title || finding.test.name || null : null,
-        port: finding.port || finding.numerical_severity || null,
-        aiAnalysis: safeAiAnalysis(finding),
-      })),
-    };
-
-    res.json(overview);
+      riskDistribution: ['Critical', 'High', 'Medium', 'Low', 'Info'].map((label) => ({ label, value: severityCounts[label] })),
+      recentFindings: openFindings.slice(0, 8).map(toItem),
+      overallRiskScore: kpis.overallRiskScore,
+      aiScores: openFindings.map((f) => aiIndex.get(Number(f.id))?.riskScore).filter((v) => Number.isFinite(v)),
+      topRisks: kpis.top10,
+      kpis,
+    });
   } catch (error) {
     res.status(error.statusCode || 500).json({
       message: error.message || 'Unable to load dashboard overview.',
@@ -457,11 +560,46 @@ app.get('/api/dashboard/overview', async (_req, res) => {
   }
 });
 
+// CDC KPI panels: top 10, score per asset, MTTR, remediation rate, SLA, critical alert.
+app.get('/api/kpis', async (_req, res) => {
+  try {
+    const { findings, aiIndex } = await loadFindingsWithAi({ duplicate: 'false' });
+    res.json(computeKpis(findings, aiIndex));
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ message: error.message || 'Unable to compute KPIs.' });
+  }
+});
+
+// DefectDojo findings only reference their test: map test id -> scanner name (cached 60 s).
+let testScannerCache = { at: 0, map: new Map() };
+function scannerLabel(scanType = '') {
+  const type = String(scanType);
+  if (/openvas/i.test(type)) return 'OpenVAS';
+  if (/nmap/i.test(type)) return 'Nmap';
+  if (/generic findings import/i.test(type)) return 'Nmap (VOC runner)';
+  return type || null;
+}
+async function loadTestScanners() {
+  if (Date.now() - testScannerCache.at < 60000) return testScannerCache.map;
+  try {
+    const tests = await fetchAllFromDefectDojo('/tests/', {}, 2000);
+    const map = new Map(tests.results.map((t) => [Number(t.id), scannerLabel(t.scan_type || t.test_type_name || '')]));
+    testScannerCache = { at: Date.now(), map };
+  } catch (_error) {
+    // keep the previous cache: the scanner column is informative only
+  }
+  return testScannerCache.map;
+}
+
 app.get('/api/findings', async (req, res) => {
   try {
     const params = buildFindingsQuery(req);
-    const data = await fetchFromDefectDojo('/findings/', params);
-    const results = (data.results || []).map((finding) => mapFinding(finding));
+    const [data, aiIndex, scanners] = await Promise.all([fetchFromDefectDojo('/findings/', params), loadAiIndex(), loadTestScanners()]);
+    const results = (data.results || []).map((finding) => {
+      const mapped = mapFinding(finding, aiIndex);
+      if (!mapped.scanner) mapped.scanner = scanners.get(Number(finding.test)) || null;
+      return mapped;
+    });
 
     res.json({
       count: data.count,
@@ -477,8 +615,11 @@ app.get('/api/findings', async (req, res) => {
 
 app.get('/api/findings/:id', async (req, res) => {
   try {
-    const finding = await fetchFromDefectDojo(`/findings/${req.params.id}/`);
-    res.json(mapFinding(finding));
+    const [finding, notes] = await Promise.all([
+      fetchFromDefectDojo(`/findings/${req.params.id}/`),
+      fetchFromDefectDojo(`/findings/${req.params.id}/notes/`).catch(() => []),
+    ]);
+    res.json(mapFinding(finding, buildAiIndex(Array.isArray(notes) ? notes : notes.results || notes.notes || [])));
   } catch (error) {
     res.status(error.statusCode || 500).json({ message: error.message || 'Unable to load finding details.' });
   }
@@ -486,8 +627,11 @@ app.get('/api/findings/:id', async (req, res) => {
 
 app.get('/api/findings/:id/ai-analysis', async (req, res) => {
   try {
-    const finding = await fetchFromDefectDojo(`/findings/${req.params.id}/`);
-    const analysis = safeAiAnalysis(finding);
+    const [finding, notes] = await Promise.all([
+      fetchFromDefectDojo(`/findings/${req.params.id}/`),
+      fetchFromDefectDojo(`/findings/${req.params.id}/notes/`).catch(() => []),
+    ]);
+    const analysis = safeAiAnalysis(finding, buildAiIndex(Array.isArray(notes) ? notes : notes.results || notes.notes || []));
     res.json({
       findingId: finding.id,
       available: analysis.available,
@@ -516,21 +660,22 @@ app.get('/api/assets', async (_req, res) => {
 
 app.get('/api/reports', async (_req, res) => {
   try {
-    const [findingsResponse, productsResponse, testsResponse, endpointsResponse] = await Promise.all([
-      fetchFromDefectDojo('/findings/', { limit: 200, ordering: '-created' }),
-      fetchFromDefectDojo('/products/', { limit: 20 }),
-      fetchFromDefectDojo('/tests/', { limit: 20 }),
-      fetchFromDefectDojo('/endpoints/', { limit: 20 }),
+    const [{ findings: allFindings, aiIndex }, productsResponse, testsResponse, endpointsResponse] = await Promise.all([
+      loadFindingsWithAi({ ordering: '-created', duplicate: 'false' }),
+      fetchFromDefectDojo('/products/', { limit: 1 }),
+      fetchFromDefectDojo('/tests/', { limit: 1 }),
+      fetchFromDefectDojo('/endpoints/', { limit: 1 }),
     ]);
 
-    const findings = findingsResponse.results || [];
+    const findings = allFindings.filter((f) => f.active && !f.is_mitigated && !f.false_p);
     const severityCounts = getSeverityCounts(findings);
-    const totalFindings = findingsResponse.count || findings.length;
-    const aiAnalyzed = findings.filter((finding) => safeAiAnalysis(finding).available).length;
+    const totalFindings = findings.length;
+    const aiAnalyzed = findings.filter((finding) => aiIndex.has(Number(finding.id))).length;
+    const kpis = computeKpis(allFindings, aiIndex);
 
     const assetMap = new Map();
     findings.forEach((finding) => {
-      const assetName = finding.asset?.host || finding.asset?.hostname || finding.test?.title || 'Unknown asset';
+      const assetName = hostFromFinding(finding, aiIndex.get(Number(finding.id)));
       assetMap.set(assetName, (assetMap.get(assetName) || 0) + 1);
     });
 
@@ -541,8 +686,8 @@ app.get('/api/reports', async (_req, res) => {
         id: finding.id,
         title: finding.title,
         severity: finding.severity || 'Info',
-        asset: finding.asset?.host || finding.asset?.hostname || 'Unknown',
-        port: finding.asset?.port || 'N/A',
+        asset: hostFromFinding(finding, aiIndex.get(Number(finding.id))),
+        port: aiIndex.get(Number(finding.id))?.port || 'N/A',
         created: finding.created,
       }));
 
@@ -582,12 +727,13 @@ app.get('/api/reports', async (_req, res) => {
         available: aiAnalyzed > 0,
         averageRiskScore: (() => {
           const scores = findings
-            .map((finding) => safeAiAnalysis(finding).aiRiskScore)
+            .map((finding) => aiIndex.get(Number(finding.id))?.riskScore)
             .filter((score) => Number.isFinite(score));
           if (!scores.length) return null;
           return Number((scores.reduce((sum, score) => sum + score, 0) / scores.length).toFixed(2));
         })(),
       },
+      kpis,
       source: {
         products: productsResponse.count || 0,
         tests: testsResponse.count || 0,
@@ -604,7 +750,131 @@ app.get('/api/reports', async (_req, res) => {
   }
 });
 
+async function aiEngineHealth() {
+  try {
+    const response = await fetch(`${aiEngineUrl}/health`, { signal: AbortSignal.timeout(5000) });
+    const data = await response.json();
+    return {
+      status: data.status === 'ok' ? 'online' : 'degraded',
+      message: `LLM ${data.llm_model} (${data.ollama}), scoring: ${data.ml_model}`,
+      llm: data.ollama,
+      llmModel: data.llm_model,
+      mlModel: data.ml_model,
+    };
+  } catch (_error) {
+    return { status: 'offline', message: `AI engine not reachable at ${aiEngineUrl}` };
+  }
+}
+
+async function openvasHealth() {
+  // OpenVAS is reached only by the security runner (gvmd socket); its health endpoint reports the socket.
+  try {
+    const response = await fetch(`${runnerBaseUrl}/internal/health`, { signal: AbortSignal.timeout(5000) });
+    const data = await response.json();
+    if (data.gvm_socket) return { status: 'online', message: 'gvmd socket reachable from the security runner.' };
+    return { status: 'offline', message: 'gvmd socket not mounted in the security runner.' };
+  } catch (_error) {
+    return { status: 'unknown', message: 'Security runner not reachable.' };
+  }
+}
+
+// ---------------------------------------------------------------- remediation tickets
+app.get('/api/team', (_req, res) => {
+  res.json({ team, roles: tickets.ROLES });
+});
+
+function enrichTicket(ticket, finding, now = Date.now()) {
+  return {
+    ...ticket,
+    overdue: tickets.isOverdue(ticket, now),
+    findingActive: finding ? Boolean(finding.active) : null,
+    findingMitigated: finding ? Boolean(finding.is_mitigated) : null,
+  };
+}
+
+app.get('/api/tickets', async (req, res) => {
+  try {
+    const [notes, findings] = await Promise.all([loadAllNotes(), fetchAllFromDefectDojo('/findings/', {})]);
+    const byId = new Map(findings.results.map((f) => [Number(f.id), f]));
+    const now = Date.now();
+    let list = Array.from(tickets.buildTicketIndex(notes).values()).map((t) => enrichTicket(t, byId.get(Number(t.findingId)), now));
+    const summary = tickets.summarize(list, now);
+    const view = String(req.query.view || 'all');
+    const actor = actorFrom(req);
+    if (view === 'mine' && actor) list = list.filter((t) => t.assignee === actor.id && t.status !== tickets.STATUS.CLOSED);
+    if (view === 'to-verify') list = list.filter((t) => t.status === tickets.STATUS.RESOLVED);
+    if (view === 'escalations') list = list.filter((t) => t.escalated || t.overdue);
+    if (view === 'open') list = list.filter((t) => t.status !== tickets.STATUS.CLOSED);
+    if (view === 'closed') list = list.filter((t) => t.status === tickets.STATUS.CLOSED);
+    if (req.query.assignee) list = list.filter((t) => t.assignee === String(req.query.assignee));
+    const rank = { P1: 1, P2: 2, P3: 3, P4: 4 };
+    list.sort((a, b) => Number(b.overdue) - Number(a.overdue) || (rank[a.priority] || 9) - (rank[b.priority] || 9) || String(a.dueDate).localeCompare(String(b.dueDate)));
+    res.json({ count: list.length, summary, results: list });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ message: error.message || 'Unable to load tickets.' });
+  }
+});
+
+async function loadTicketContext(findingId) {
+  const [finding, notesPayload] = await Promise.all([
+    fetchFromDefectDojo(`/findings/${findingId}/`),
+    fetchFromDefectDojo(`/findings/${findingId}/notes/`).catch(() => []),
+  ]);
+  const notes = notesFromPayload(notesPayload);
+  const ticket = tickets.buildTicketIndex(notes).get(Number(findingId)) || null;
+  const ai = buildAiIndex(notes).get(Number(findingId)) || null;
+  return { finding, ticket, ai };
+}
+
+app.get('/api/tickets/:findingId', async (req, res) => {
+  try {
+    const findingId = Number(req.params.findingId);
+    if (!Number.isInteger(findingId) || findingId <= 0) return res.status(400).json({ message: 'Invalid finding id.' });
+    const { finding, ticket } = await loadTicketContext(findingId);
+    res.json({ ticket: ticket ? enrichTicket(ticket, finding) : null });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ message: error.message || 'Unable to load the ticket.' });
+  }
+});
+
+app.post('/api/tickets/:findingId/actions', async (req, res) => {
+  try {
+    const findingId = Number(req.params.findingId);
+    if (!Number.isInteger(findingId) || findingId <= 0) return res.status(400).json({ message: 'Invalid finding id.' });
+    const { finding, ticket, ai } = await loadTicketContext(findingId);
+    const context = {
+      id: findingId,
+      title: finding.title,
+      severity: finding.severity,
+      priority: ai?.priority || (ticket && ticket.priority) || null,
+      host: ai?.host || hostFromFinding(finding, ai),
+      port: ai?.port ?? null,
+    };
+    const next = tickets.applyAction(ticket, req.body || {}, { actor: actorFrom(req), team, finding: context });
+    await fetchFromDefectDojo(`/findings/${findingId}/notes/`, {}, { method: 'POST', body: { entry: tickets.buildTicketNote(next), private: false } });
+
+    // A verified fix closes the finding in DefectDojo, so MTTR and the remediation rate become real.
+    let warning = null;
+    if (next.status === tickets.STATUS.CLOSED) {
+      try {
+        await fetchFromDefectDojo(`/findings/${findingId}/`, {}, {
+          method: 'PATCH',
+          // No 'mitigated' timestamp: DefectDojo refuses to edit it unless EDITABLE_MITIGATED_DATA is on,
+          // and sets it itself (now) when is_mitigated becomes true.
+          body: { active: false, is_mitigated: true },
+        });
+      } catch (error) {
+        warning = `Ticket closed, but DefectDojo did not mark the finding as mitigated: ${error.message}`;
+      }
+    }
+    res.json({ ticket: enrichTicket(next, { ...finding, active: next.status !== tickets.STATUS.CLOSED && finding.active }), warning });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ message: error.message || 'Ticket action failed.' });
+  }
+});
+
 app.get('/api/system-health', async (_req, res) => {
+  const [ai, openvas] = await Promise.all([aiEngineHealth(), openvasHealth()]);
   try {
     const [findings, products, tests, endpoints] = await Promise.all([
       fetchFromDefectDojo('/findings/', { limit: 1 }),
@@ -613,15 +883,13 @@ app.get('/api/system-health', async (_req, res) => {
       fetchFromDefectDojo('/endpoints/', { limit: 1 }),
     ]);
 
-    const aiAvailable = Boolean((findings.results || []).find((item) => safeAiAnalysis(item).available));
-
     res.json({
       defectdojo: {
         status: 'online',
         totalFindings: findings.count || 0,
       },
-      openvas: { status: 'unknown', message: 'Not directly queried; scanner pipeline remains separate.' },
-      aiEngine: { status: aiAvailable ? 'online' : 'degraded', message: 'AI output is embedded in findings when available.' },
+      openvas,
+      aiEngine: ai,
       database: { status: 'online', message: 'DefectDojo database is the primary source of truth.' },
       products: products.count || 0,
       scans: tests.count || 0,
@@ -630,8 +898,8 @@ app.get('/api/system-health', async (_req, res) => {
   } catch (error) {
     res.status(error.statusCode || 500).json({
       defectdojo: { status: 'offline', message: error.message || 'DefectDojo unavailable.' },
-      openvas: { status: 'unknown' },
-      aiEngine: { status: 'unknown' },
+      openvas,
+      aiEngine: ai,
       database: { status: 'unknown' },
     });
   }

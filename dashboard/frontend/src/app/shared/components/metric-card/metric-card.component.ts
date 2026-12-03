@@ -15,15 +15,17 @@ import { Component, Input } from '@angular/core';
   styles: [
     `
       .metric-card {
-        background: rgba(15, 23, 42, 0.8);
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        border-radius: 16px;
-        padding: 1.1rem 1.2rem;
-        min-height: 120px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--primary);
+        border-radius: var(--radius);
+        padding: 0.9rem 1rem;
+        min-height: 108px;
+        box-shadow: var(--shadow);
       }
 
       .metric-label {
-        color: #a5b4cf;
+        color: var(--text-muted);
         text-transform: uppercase;
         letter-spacing: 0.08em;
         font-size: 0.72rem;
@@ -31,24 +33,30 @@ import { Component, Input } from '@angular/core';
       }
 
       .metric-value {
-        font-size: clamp(1.8rem, 2vw, 2.6rem);
+        font-size: 1.9rem;
         font-weight: 700;
         line-height: 1;
-        letter-spacing: -0.06em;
+        letter-spacing: -0.02em;
+        color: var(--primary-dark);
         margin-bottom: 0.5rem;
       }
 
       .metric-meta {
-        color: #93a3bd;
+        color: var(--text-muted);
         font-size: 0.8rem;
       }
 
-      .metric-card.critical .metric-value { color: #f87171; }
-      .metric-card.high .metric-value { color: #fb923c; }
-      .metric-card.medium .metric-value { color: #facc15; }
-      .metric-card.low .metric-value { color: #60a5fa; }
-      .metric-card.info .metric-value { color: #cbd5e1; }
-      .metric-card.default .metric-value { color: #e2e8f0; }
+      .metric-card.critical { border-left-color: var(--sev-critical); }
+      .metric-card.high { border-left-color: var(--sev-high); }
+      .metric-card.medium { border-left-color: var(--sev-medium); }
+      .metric-card.low { border-left-color: var(--accent); }
+      .metric-card.info { border-left-color: var(--ai); }
+      .metric-card.critical .metric-value { color: var(--sev-critical); }
+      .metric-card.high .metric-value { color: var(--sev-high); }
+      .metric-card.medium .metric-value { color: var(--sev-medium); }
+      .metric-card.low .metric-value { color: var(--accent); }
+      .metric-card.info .metric-value { color: var(--text-2); }
+      .metric-card.default .metric-value { color: var(--primary-dark); }
     `,
   ],
 })

@@ -1,3 +1,13 @@
+export interface ScanAiAnalysis {
+  status?: string | null;
+  reason?: string | null;
+  selected?: number | null;
+  analysed?: number | null;
+  skipped?: number | null;
+  errors?: number | null;
+  llm_seconds_max?: number | null;
+}
+
 export interface ScanRun {
   id?: string | number | null;
   job_id?: string | null;
@@ -23,6 +33,7 @@ export interface ScanRun {
   dojoTestId?: number | null;
   dojo_engagement_id?: number | null;
   dojoEngagementId?: number | null;
+  ai_analysis?: ScanAiAnalysis | null;
   created?: string;
   updated?: string;
   percent_complete?: number;

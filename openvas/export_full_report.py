@@ -2,8 +2,13 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 
-USER="admin"
-PASSWORD="admin"
+import os
+
+# GMP credentials come from the environment (see .env.example), never from the code.
+USER = os.getenv("OPENVAS_USERNAME", "admin")
+PASSWORD = os.getenv("OPENVAS_PASSWORD", "")
+if not PASSWORD:
+    raise SystemExit("OPENVAS_PASSWORD is not set (see .env.example)")
 
 
 def gvm(xml):
