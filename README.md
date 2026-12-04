@@ -1,6 +1,6 @@
 # VOC — Vulnerability Operations Center
 
-Projet de fin d'études : une chaîne locale de gestion des vulnérabilités qui enchaîne
+projet de fin d'année : une chaîne locale de gestion des vulnérabilités qui enchaîne
 **scan → centralisation → priorisation par IA → remédiation → vérification**.
 
 | Couche | Dossier | Rôle |
